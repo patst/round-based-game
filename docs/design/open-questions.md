@@ -58,7 +58,7 @@ In practice games use a "dimetric" 2:1 projection, which looks isometric but has
 
 ### I-10 — Weapons that modernise over the campaign
 The setting starts as fantasy, and weapons may move towards modern firearms over a long campaign (GDD §1.4). Risks:
-- **Art and tone.** Medieval fantasy models and modern guns can look inconsistent. → Move in steps that fit the setting (crossbows → arquebus/flintlock → rifles), instead of jumping to modern guns. Choose asset packs that cover several eras, or keep a stylised art style that holds them together.
+- **Art and tone.** Medieval fantasy models and modern guns can look inconsistent. → Move in steps that fit the setting (crossbows → arquebus/flintlock → rifles), instead of jumping to modern guns. **[Decided 2026-12-03: steps, see GDD §1.4.]** Choose asset packs that cover several eras, or keep a stylised art style that holds them together.
 - **Balance.** If new weapons are strictly better, old weapons and the soldiers trained in them lose their value. → Each weapon class keeps a role: bows are quiet and fast to reload, firearms are loud and slow but strong.
 - **Stats.** Marksmanship must apply to bows and to firearms, so that a soldier's growth carries over between eras. This is already the case in GDD §4.5.
 - **Scope.** Every era multiplies the weapons, models and animations. → Fantasy only until Milestone 3. Gunpowder comes later, if at all.

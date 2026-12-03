@@ -33,6 +33,16 @@ Single player only for now. The architecture must not rule out multiplayer later
 **Fantasy mercenaries.** The squad is a mercenary band that fights with swords, bows and crossbows, and maybe magic (Q16).
 In a long campaign, technology can move forward over time, towards gunpowder and later more modern firearms (see issue I-10 and Q15).
 
+**Weapon eras [Decided: step by step, no jump to modern weapons]:**
+| Era | Typical ranged weapons | Status |
+|---|---|---|
+| 1. Steel | bows, crossbows, thrown weapons | [Decided] start era |
+| 2. Early gunpowder | arquebus, matchlock, simple bombs | [Proposed] |
+| 3. Flintlock | muskets, pistols | [Proposed] |
+| 4. Rifles | breech-loading rifles | [Proposed], only if the campaign gets this long |
+
+Older weapon classes keep a role in later eras. For example, bows stay quiet and fast to reload, while firearms are loud, slow to reload and strong. **[Proposed]**
+
 ---
 
 ## 2. Game structure — two layers [Proposed]
@@ -184,5 +194,6 @@ Prototypes use CC0 fantasy asset packs (glTF). The engine is three.js (ADR-0002)
 | 2026-12-03 | Initial design draft from the product owner's requirements | — |
 | 2026-12-03 | Setting: fantasy mercenaries; weapons may modernise over a long campaign | §1.4, Q11 |
 | 2026-12-03 | Art style: low-poly 3D, so the engine is three.js | §7, Q10, ADR-0002 |
+| 2026-12-03 | Weapons modernise in steps (steel → early gunpowder → flintlock → rifles) | §1.4, I-10 |
 | 2026-12-03 | Strategic map is turn-based | §3.3, Q1 |
 | 2026-12-03 | 0 HP means downed, then injured (no permadeath) | §5.3, Q9 |
