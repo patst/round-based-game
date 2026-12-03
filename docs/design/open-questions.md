@@ -63,6 +63,13 @@ The setting starts as fantasy, and weapons may move towards modern firearms over
 - **Stats.** Marksmanship must apply to bows and to firearms, so that a soldier's growth carries over between eras. This is already the case in GDD §4.5.
 - **Scope.** Every era multiplies the weapons, models and animations. → Fantasy only until Milestone 3. Gunpowder comes later, if at all.
 
+### I-11 — Recovery time can stall the game when the squad is small
+If the only soldier is downed, or the whole squad is, and recovery takes several strategic turns, the player can only wait. If the enemy counterattacks meanwhile (Q3), they lose sectors without being able to react.
+**Suggestions:** recovery is short in the early game, the first sectors include a healer location, the player can hire a temporary mercenary while the squad recovers, and the enemy does not counterattack in the first strategic turns of a map.
+
+### I-12 — Medic as a skill needs a skill system
+"Medic" is the first ability that not every soldier has. That brings in skills, classes or perks, which the design hasn't covered yet (Q19). Because the game starts with one soldier, the first soldier must be able to get medical help somehow, e.g. through a healer location on the map.
+
 ---
 
 ## Open questions
@@ -79,9 +86,8 @@ The setting starts as fantasy, and weapons may move towards modern firearms over
 | Q12 | Battle length & save points | Can the player save mid-battle? Suggestion: autosave each turn, because mobile browsers kill background tabs. |
 | Q13 | Height levels in tactical maps? | Rooftops and hills give a height bonus but complicate pathing, line of sight and rendering. Suggestion: not in Milestone 1. |
 | Q14 | Monetization or distribution? | Hobby or open source, itch.io, PWA, app stores via a wrapper? This affects later requirements (PWA, offline). |
-| Q15 | What drives the move to newer weapons? | (a) Campaign progress (number of sectors held). (b) Research or a workshop in special sectors. (c) Loot from stronger enemies. Suggestion: (b), because it gives sectors a strategic purpose (issue I-4). |
-| Q16 | Is there magic? | (a) No, only grounded fantasy (mercenaries, steel, bows). (b) A few rare magic items. (c) Spellcasting soldiers with their own stat and AP costs. Suggestion: (a) or (b) for the first milestones, because magic adds a whole system. |
-| Q17 | Can a downed soldier die during the battle? | (a) Never. (b) Yes, if enemies attack them again or they bleed out unattended. Suggestion: (b) on a hard difficulty setting only. |
+| Q18 | What carries over from one campaign map to the next? | (a) Everything: soldiers, stats, gear, money. (b) Soldiers and their stats, but gear is replaced by the new era's gear. (c) A fresh start per map. Suggestion: (b), because the soldiers stay personal (pillar 2) and the era change still feels new. |
+| Q19 | How do skills like "medic" work? | (a) Classes: each soldier has one fixed role (medic, scout, archer …). (b) Learnable skills or perks, unlocked through growth (Q8). (c) Gear-based: whoever carries a medic kit can heal. Suggestion: (b) or (c), because a squad of one cannot depend on a fixed class. |
 
 ---
 
@@ -92,3 +98,6 @@ The setting starts as fantasy, and weapons may move towards modern firearms over
 | Q9 | Permadeath? | No: downed, then injured | 2026-12-03 |
 | Q10 | Art style | Low-poly 3D, orthographic camera | 2026-12-03 |
 | Q11 | Setting & tone | Fantasy mercenaries; weapons may modernise over a long campaign (I-10) | 2026-12-03 |
+| Q15 | What drives the move to newer weapons? | Map progress: each campaign map has an era; the first map uses the oldest weapons | 2026-12-03 |
+| Q16 | Is there magic? | No | 2026-12-03 |
+| Q17 | Can a downed soldier die during the battle? | Downed = out for the rest of the battle; needs a medic (soldier skill or map location); damage taken costs recovery time | 2026-12-03 |

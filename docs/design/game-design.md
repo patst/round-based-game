@@ -30,8 +30,10 @@ Every interaction works with touch alone.
 Single player only for now. The architecture must not rule out multiplayer later (see ADR-0003).
 
 ### 1.4 Setting & tone [Decided]
-**Fantasy mercenaries.** The squad is a mercenary band that fights with swords, bows and crossbows, and maybe magic (Q16).
-In a long campaign, technology can move forward over time, towards gunpowder and later more modern firearms (see issue I-10 and Q15).
+**Fantasy mercenaries.** The squad is a mercenary band that fights with swords, bows and crossbows. **No magic** [Decided].
+In a long campaign, technology moves forward over time, towards gunpowder and later firearms (see issue I-10).
+
+**Era unlock [Decided: by map progress]:** each era belongs to a campaign map. The first map uses the oldest weapons, and the next map brings the next era (§2).
 
 **Weapon eras [Decided: step by step, no jump to modern weapons]:**
 | Era | Typical ranged weapons | Status |
@@ -45,13 +47,20 @@ Older weapon classes keep a role in later eras. For example, bows stay quiet and
 
 ---
 
-## 2. Game structure — two layers [Proposed]
+## 2. Game structure
 
+### 2.1 Layers [Proposed]
 ```
-Strategic layer (map of sectors)
-   └─ select sector → Tactical layer (isometric, turn-based battle)
-                           └─ result → back to strategic layer
+Campaign: map 1 (era 1) → map 2 (era 2) → …
+   └─ Strategic layer (map of sectors)
+         └─ select sector → Tactical layer (isometric, turn-based battle)
+                                 └─ result → back to strategic layer
 ```
+
+### 2.2 Campaign maps [Decided: progress through maps sets the weapon era]
+- The campaign is a series of strategic maps. Each map belongs to one weapon era (§1.4).
+- A map counts as finished when its win condition is met (Q4). Then the next map unlocks.
+- What carries over from one map to the next (soldiers, gear, money) is open → Q18.
 
 ## 3. Strategic layer (sector map)
 
@@ -128,7 +137,7 @@ Plus **derived values**: HP, carry capacity, sight range.
 - **Hit chance** = marksmanship-based value + weapon accuracy − distance penalty − target cover − target stance, clamped to 5–95 %. The chance is shown **before** the player confirms the shot.
 - Damage is a range per weapon, reduced by armor.
 - Melee attacks need an adjacent target. Their hit chance uses strength and agility instead of marksmanship. **[Proposed]**
-- A soldier at 0 HP is **downed**, not killed (GDD §5.3). Whether a downed soldier can still die during the battle is open (Q17). This matters a lot while the squad is one soldier.
+- A soldier at 0 HP is **downed**, not killed (§5.3). A downed soldier cannot act for the rest of the battle. This matters a lot while the squad is one soldier.
 - All randomness uses the seeded RNG in the game state (ADR-0003).
 
 ### 4.7 Line of sight & fog of war [Proposed]
@@ -155,11 +164,19 @@ The AI uses the same `Command`s as the player.
 ### 5.2 Growth [Open — Q8]
 Choose between XP and levels, or use-based growth (each successful shot can raise marksmanship).
 
-### 5.3 Death and injury [Decided: downed, then injured]
-- A soldier at 0 HP is **downed**, not killed (§4.6).
-- After the battle, a downed soldier survives with an **injury** and cannot fight for some strategic turns. **[Proposed]**
-- If the squad loses the battle, its downed soldiers are still rescued; the cost is time, injuries and maybe lost equipment. **[Proposed]**
-- Open detail: can a downed soldier die if enemies attack them again, or if they bleed out? → Q17.
+### 5.3 Death, injury and recovery [Decided: downed, then injured; no permadeath]
+- **[Decided]** A soldier at 0 HP is **downed**. They cannot be used for the rest of the battle; no one can revive them during the fight.
+- **[Decided]** A downed soldier needs a **medic** to recover. The medic can be:
+  - a soldier with a medic skill (→ Q19 for how skills work), or
+  - a special location on the strategic map (e.g. a healer's house, temple or field hospital sector).
+- **[Decided]** Taking hits has a cost after the fight: **recovery time**. This rewards players who avoid getting hit.
+- **[Proposed]** Recovery time, in strategic turns, grows with the damage taken in the battle:
+  - not hit: ready again at once;
+  - wounded but standing: a short recovery (e.g. 1 turn per 25 % of HP lost);
+  - downed: a long recovery, which a medic shortens. Without a medic the soldier recovers only slowly, or only at a healer location.
+- **[Proposed]** Downed soldiers do not die, even if enemies attack them again (no permadeath, §5.3).
+- **[Proposed]** If the squad loses the battle, its downed soldiers are still rescued; the cost is time, injuries and maybe lost equipment.
+- See issue I-11 for the risk when the whole squad is downed.
 
 ### 5.4 Equipment [Proposed]
 A small inventory: weapon, armor, 2 to 4 item slots, and a weight limit set by strength.
@@ -194,6 +211,9 @@ Prototypes use CC0 fantasy asset packs (glTF). The engine is three.js (ADR-0002)
 | 2026-12-03 | Initial design draft from the product owner's requirements | — |
 | 2026-12-03 | Setting: fantasy mercenaries; weapons may modernise over a long campaign | §1.4, Q11 |
 | 2026-12-03 | Art style: low-poly 3D, so the engine is three.js | §7, Q10, ADR-0002 |
+| 2026-12-03 | No magic | §1.4, Q16 |
+| 2026-12-03 | Weapon era unlocks by campaign map: first map uses the oldest weapons | §1.4, §2.2, Q15 |
+| 2026-12-03 | Downed soldiers are out for the rest of the battle, need a medic (skill or map location); hits cost recovery time | §5.3, Q17 |
 | 2026-12-03 | Weapons modernise in steps (steel → early gunpowder → flintlock → rifles) | §1.4, I-10 |
 | 2026-12-03 | Strategic map is turn-based | §3.3, Q1 |
 | 2026-12-03 | 0 HP means downed, then injured (no permadeath) | §5.3, Q9 |
