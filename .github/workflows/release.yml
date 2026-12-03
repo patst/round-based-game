@@ -1,0 +1,81 @@
+name: Release
+
+# Builds the game and publishes it as a GitHub release with a zip you can run locally.
+# - Push a tag like v0.1.0      → release "v0.1.0"
+# - Push to main               → pre-release "latest-main" (replaced on every push)
+# - Run manually (Actions tab) → pre-release "latest-main" from the chosen branch
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Work out version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=latest-main" >> "$GITHUB_OUTPUT"
+            echo "version=$(node -p "require('./package.json').version")-main.${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build
+        run: npm run build
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+
+      - name: Package
+        id: package
+        run: |
+          name="round-based-game-${{ steps.version.outputs.version }}"
+          mkdir -p "package/$name"
+          cp -r dist "package/$name/game"
+          cp scripts/serve.mjs release-files/start.sh release-files/start.bat release-files/README.txt "package/$name/"
+          chmod +x "package/$name/start.sh"
+          (cd package && zip -qr "$name.zip" "$name")
+          echo "zip=package/$name.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          ZIP: ${{ steps.package.outputs.zip }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          notes="Build ${VERSION} from ${GITHUB_SHA::7}.
+
+          Download the zip, unpack it and run start.sh (Linux/macOS) or start.bat (Windows).
+          Needs Node.js 20+. See README.txt in the zip and docs/development.md."
+          if [[ "${{ steps.version.outputs.prerelease }}" == "true" ]]; then
+            gh release delete "$TAG" --yes --cleanup-tag || true
+            gh release create "$TAG" "$ZIP" --prerelease --target "$GITHUB_SHA" \
+              --title "Latest main build (${VERSION})" --notes "$notes"
+          else
+            gh release create "$TAG" "$ZIP" --title "$TAG" --notes "$notes" --verify-tag
+          fi
