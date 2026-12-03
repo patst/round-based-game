@@ -1,6 +1,6 @@
 # Architecture Overview
 
-Status: planned (no code yet). Based on ADR-0002 (proposed) and ADR-0003 (proposed).
+Status: planned (no code yet). Based on ADR-0002 (accepted) and ADR-0003 (proposed).
 
 ## Layers
 

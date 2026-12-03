@@ -29,6 +29,10 @@ Every interaction works with touch alone.
 ### 1.3 Multiplayer [Decided: not now, design must allow it]
 Single player only for now. The architecture must not rule out multiplayer later (see ADR-0003).
 
+### 1.4 Setting & tone [Decided]
+**Fantasy mercenaries.** The squad is a mercenary band that fights with swords, bows and crossbows, and maybe magic (Q16).
+In a long campaign, technology can move forward over time, towards gunpowder and later more modern firearms (see issue I-10 and Q15).
+
 ---
 
 ## 2. Game structure — two layers [Proposed]
@@ -52,8 +56,9 @@ Each sector has:
 - a **garrison strength** (how many enemies, of what quality);
 - a **yield** per strategic turn (money, recruits, equipment or intel).
 
-### 3.3 Strategic time [Open — Q1]
-How time passes on the sector map: turn-based or real-time with pause.
+### 3.3 Strategic time [Decided: turn-based]
+The sector map is turn-based. In each strategic turn, the player acts (attacks a sector, moves or recruits), then the enemy factions act.
+Sector yields are paid once per strategic turn. **[Proposed]**
 
 ### 3.4 Economy and recruiting [Open — Q2]
 Recruiting soldiers, buying gear and healing wounded soldiers cost resources. Captured sectors produce those resources.
@@ -88,9 +93,10 @@ Can the enemy counterattack sectors the player owns?
 |---|---|---|
 | Move 1 tile (orthogonal) | 1 | Rough terrain ×2. Diagonal moves are allowed and cost 1.5 (rounded per path). |
 | Change stance (crouch/stand) | 1 | Crouching improves cover and accuracy. |
-| Shoot (snap) | 3 | |
-| Shoot (aimed) | 5 | +accuracy |
-| Reload | 2 | |
+| Melee attack (adjacent) | 3 | Strength adds damage. |
+| Ranged attack (snap) | 3 | Bow, crossbow, thrown weapon; later firearms. |
+| Ranged attack (aimed) | 5 | +accuracy |
+| Reload | 2 | Crossbows and early firearms cost more AP to reload than bows. |
 | Open crate / door | 2 | |
 | Use item (medkit, grenade) | 3–4 | |
 | Overwatch | all remaining (min 3) | if Q6 = yes |
@@ -100,8 +106,8 @@ Range 1 to 100.
 | Attribute | Effect |
 |---|---|
 | **Agility** | AP bonus, chance to dodge, sneaking |
-| **Marksmanship** (precision) | Hit chance with ranged weapons |
-| **Strength** | Carry weight, melee damage, throwing range |
+| **Marksmanship** (precision) | Hit chance with ranged weapons (bows, crossbows, throwing, later firearms) |
+| **Strength** | Carry weight, melee damage and hit chance, throwing range, drawing heavy bows |
 | **Health** | Hit points |
 | **Perception** | Sight range, spotting hidden enemies |
 | **Willpower** | Resistance to panic and suppression (optional, maybe later) |
@@ -111,7 +117,8 @@ Plus **derived values**: HP, carry capacity, sight range.
 ### 4.6 Combat [Proposed]
 - **Hit chance** = marksmanship-based value + weapon accuracy − distance penalty − target cover − target stance, clamped to 5–95 %. The chance is shown **before** the player confirms the shot.
 - Damage is a range per weapon, reduced by armor.
-- A soldier at 0 HP is **downed** (bleeds out after N turns unless a squad mate stabilises them), not killed at once. This matters a lot while the squad is one soldier.
+- Melee attacks need an adjacent target. Their hit chance uses strength and agility instead of marksmanship. **[Proposed]**
+- A soldier at 0 HP is **downed**, not killed (GDD §5.3). Whether a downed soldier can still die during the battle is open (Q17). This matters a lot while the squad is one soldier.
 - All randomness uses the seeded RNG in the game state (ADR-0003).
 
 ### 4.7 Line of sight & fog of war [Proposed]
@@ -138,8 +145,11 @@ The AI uses the same `Command`s as the player.
 ### 5.2 Growth [Open — Q8]
 Choose between XP and levels, or use-based growth (each successful shot can raise marksmanship).
 
-### 5.3 Death [Open — Q9]
-Permadeath, or downed soldiers recover with an injury?
+### 5.3 Death and injury [Decided: downed, then injured]
+- A soldier at 0 HP is **downed**, not killed (§4.6).
+- After the battle, a downed soldier survives with an **injury** and cannot fight for some strategic turns. **[Proposed]**
+- If the squad loses the battle, its downed soldiers are still rescued; the cost is time, injuries and maybe lost equipment. **[Proposed]**
+- Open detail: can a downed soldier die if enemies attack them again, or if they bleed out? → Q17.
 
 ### 5.4 Equipment [Proposed]
 A small inventory: weapon, armor, 2 to 4 item slots, and a weight limit set by strength.
@@ -157,8 +167,9 @@ Crates contain loot.
 
 ---
 
-## 7. Art direction [Open — Q10]
-Low-poly 3D seen from an orthographic camera, or hand-drawn 2D isometric sprites. This decision depends on ADR-0002.
+## 7. Art direction [Decided: low-poly 3D]
+Low-poly 3D models seen through an orthographic camera at an isometric angle. The camera can rotate in 90° steps.
+Prototypes use CC0 fantasy asset packs (glTF). The engine is three.js (ADR-0002).
 
 ## 8. Scope plan [Proposed]
 1. **Milestone 0 — Tech spike:** an isometric grid rendered on a phone, tap-to-move with a path preview.
@@ -171,3 +182,7 @@ Low-poly 3D seen from an orthographic camera, or hand-drawn 2D isometric sprites
 | Date | Decision | Ref |
 |---|---|---|
 | 2026-12-03 | Initial design draft from the product owner's requirements | — |
+| 2026-12-03 | Setting: fantasy mercenaries; weapons may modernise over a long campaign | §1.4, Q11 |
+| 2026-12-03 | Art style: low-poly 3D, so the engine is three.js | §7, Q10, ADR-0002 |
+| 2026-12-03 | Strategic map is turn-based | §3.3, Q1 |
+| 2026-12-03 | 0 HP means downed, then injured (no permadeath) | §5.3, Q9 |

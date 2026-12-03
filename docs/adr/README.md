@@ -5,6 +5,6 @@ Format and process: [ADR-0001](0001-record-architecture-decisions.md). Template:
 | # | Title | Status |
 |---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
-| [0002](0002-game-engine.md) | Rendering engine / framework | Proposed |
+| [0002](0002-game-engine.md) | Rendering engine / framework | Accepted |
 | [0003](0003-deterministic-command-based-core.md) | Deterministic, command-based rules core | Proposed |
 | [0004](0004-agent-instructions-layout.md) | AGENTS.md as canonical agent instructions, with Claude skills | Accepted |

@@ -1,6 +1,6 @@
 # ADR-0002: Rendering engine / framework
 
-- **Status:** Proposed — waits for the product owner's input (art style, GDD Q10)
+- **Status:** Accepted (art style decided as low-poly 3D, GDD §7)
 - **Date:** 2026-12-03
 
 ## Context
@@ -35,9 +35,9 @@ Requirements that affect this decision:
 - Since the rules core is separate, the engine is a thin layer. Because three.js is a library and not a framework, it does not take over the architecture. That suits ADR-0003.
 - Babylon.js has more features (GUI, inspector, picking), but its bundle is larger. Its main gain is the GUI, and an HTML overlay works better on touch screens anyway.
 
-## Recommendation (proposed decision)
+## Decision
 **three.js** with an orthographic camera, **TypeScript**, **Vite**, and **Vitest** for tests. Game UI as an **HTML/CSS overlay** (optionally a small framework such as Preact or Solid, to be decided in a later ADR).
-- Use **Phaser 4** instead if the product owner chooses 2D pixel art in Q10.
+- Phaser 4 was the alternative for 2D pixel art; it was not chosen (GDD Q10: low-poly 3D).
 - Use **Babylon.js** instead if the team later needs more engine features (physics, an editor or inspector) than three.js plus small libraries provide.
 
 ## Consequences

@@ -39,4 +39,4 @@ Multiplayer is planned for later, and that affects the architecture today (see A
 
 ## Commands
 
-_No code scaffolded yet. Once the engine decision (ADR-0002) is accepted, list `install`, `dev`, `test`, `lint`, `typecheck` here._
+_No code scaffolded yet. Once the project is scaffolded (three.js + Vite + TypeScript, ADR-0002), list `install`, `dev`, `test`, `lint`, `typecheck` here._
