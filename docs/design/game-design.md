@@ -60,7 +60,8 @@ Campaign: map 1 (era 1) → map 2 (era 2) → …
 ### 2.2 Campaign maps [Decided: progress through maps sets the weapon era]
 - The campaign is a series of strategic maps. Each map belongs to one weapon era (§1.4).
 - A map counts as finished when its win condition is met (Q4). Then the next map unlocks.
-- What carries over from one map to the next (soldiers, gear, money) is open → Q18.
+- **[Decided]** Soldiers and their stats carry over to the next map, so the player stays attached to them. Their gear is replaced by the new era's gear.
+- **[Proposed]** Money and owned sectors do not carry over. Each map starts a new strategic situation.
 
 ## 3. Strategic layer (sector map)
 
@@ -117,7 +118,8 @@ Can the enemy counterattack sectors the player owns?
 | Ranged attack (aimed) | 5 | +accuracy |
 | Reload | 2 | Crossbows and early firearms cost more AP to reload than bows. |
 | Open crate / door | 2 | |
-| Use item (medkit, grenade) | 3–4 | |
+| Use item (bomb, potion) | 3–4 | |
+| Treat wound (medic skill) | 4 | Adjacent wounded soldier regains HP. Not possible on downed soldiers (§5.3). Uses one bandage (§5.5). |
 | Overwatch | all remaining (min 3) | if Q6 = yes |
 
 ### 4.5 Soldier attributes [Decided: individual attributes; this list is Proposed]
@@ -161,6 +163,14 @@ The AI uses the same `Command`s as the player.
 - The player starts with **one** soldier. See issue I-2 for risks.
 - Maximum squad size in one battle: [Open — Q5]. Suggestion: 6.
 
+### 5.1a Making soldiers unique [Decided: soldiers carry over; Proposed: more ideas later]
+Soldiers carry over between campaign maps (§2.2), so the player becomes attached to them. More ways to make each soldier unique can come later.
+Ideas to look at then **[Proposed]**:
+- personality traits with small bonuses and drawbacks;
+- scars or marks from serious injuries;
+- a battle record: kills, battles survived, sectors taken;
+- the player can rename soldiers and change how they look.
+
 ### 5.2 Growth [Open — Q8]
 Choose between XP and levels, or use-based growth (each successful shot can raise marksmanship).
 
@@ -174,9 +184,15 @@ Choose between XP and levels, or use-based growth (each successful shot can rais
   - not hit: ready again at once;
   - wounded but standing: a short recovery (e.g. 1 turn per 25 % of HP lost);
   - downed: a long recovery, which a medic shortens. Without a medic the soldier recovers only slowly, or only at a healer location.
+- **[Decided]** In a fight, a soldier with the medic skill can **treat a wounded soldier** who is still standing, which gives back HP (AP table §4.4).
+- **[Proposed]** Recovery time is based on the HP missing at the **end** of the battle, so a medic who heals during the fight also shortens recovery.
 - **[Proposed]** Downed soldiers do not die, even if enemies attack them again (no permadeath, §5.3).
 - **[Proposed]** If the squad loses the battle, its downed soldiers are still rescued; the cost is time, injuries and maybe lost equipment.
 - See issue I-11 for the risk when the whole squad is downed.
+
+### 5.5 Medic supplies [Proposed]
+A medic needs **bandages**, which are used up: a few per battle, refilled between battles in owned sectors. Without a limit, a medic could heal forever, and fights would lose their tension (issue I-13).
+A medic can also treat themself, but heals less.
 
 ### 5.4 Equipment [Proposed]
 A small inventory: weapon, armor, 2 to 4 item slots, and a weight limit set by strength.
@@ -214,6 +230,8 @@ Prototypes use CC0 fantasy asset packs (glTF). The engine is three.js (ADR-0002)
 | 2026-12-03 | No magic | §1.4, Q16 |
 | 2026-12-03 | Weapon era unlocks by campaign map: first map uses the oldest weapons | §1.4, §2.2, Q15 |
 | 2026-12-03 | Downed soldiers are out for the rest of the battle, need a medic (skill or map location); hits cost recovery time | §5.3, Q17 |
+| 2026-12-03 | Soldiers and stats carry over between maps; gear is replaced by the new era's | §2.2, Q18 |
+| 2026-12-03 | Medic skill heals wounded (not downed) soldiers during a fight | §5.3, §4.4 |
 | 2026-12-03 | Weapons modernise in steps (steel → early gunpowder → flintlock → rifles) | §1.4, I-10 |
 | 2026-12-03 | Strategic map is turn-based | §3.3, Q1 |
 | 2026-12-03 | 0 HP means downed, then injured (no permadeath) | §5.3, Q9 |

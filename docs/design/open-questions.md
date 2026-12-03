@@ -70,6 +70,10 @@ If the only soldier is downed, or the whole squad is, and recovery takes several
 ### I-12 — Medic as a skill needs a skill system
 "Medic" is the first ability that not every soldier has. That brings in skills, classes or perks, which the design hasn't covered yet (Q19). Because the game starts with one soldier, the first soldier must be able to get medical help somehow, e.g. through a healer location on the map.
 
+### I-13 — Healing during a fight can remove the tension
+If a medic can heal again and again, the player can outlast any enemy, and getting hit no longer matters. That works against the decision that getting hit has a cost.
+**Suggestion:** limited bandages per battle (GDD §5.5), a high AP cost (4), and healing that restores only part of the HP.
+
 ---
 
 ## Open questions
@@ -86,8 +90,7 @@ If the only soldier is downed, or the whole squad is, and recovery takes several
 | Q12 | Battle length & save points | Can the player save mid-battle? Suggestion: autosave each turn, because mobile browsers kill background tabs. |
 | Q13 | Height levels in tactical maps? | Rooftops and hills give a height bonus but complicate pathing, line of sight and rendering. Suggestion: not in Milestone 1. |
 | Q14 | Monetization or distribution? | Hobby or open source, itch.io, PWA, app stores via a wrapper? This affects later requirements (PWA, offline). |
-| Q18 | What carries over from one campaign map to the next? | (a) Everything: soldiers, stats, gear, money. (b) Soldiers and their stats, but gear is replaced by the new era's gear. (c) A fresh start per map. Suggestion: (b), because the soldiers stay personal (pillar 2) and the era change still feels new. |
-| Q19 | How do skills like "medic" work? | (a) Classes: each soldier has one fixed role (medic, scout, archer …). (b) Learnable skills or perks, unlocked through growth (Q8). (c) Gear-based: whoever carries a medic kit can heal. Suggestion: (b) or (c), because a squad of one cannot depend on a fixed class. |
+| Q19 | How does a soldier get a skill like "medic"? (What the medic does is decided: heal wounded soldiers in a fight.) | (a) Classes: each soldier has one fixed role (medic, scout, archer …). (b) Learnable skills or perks, unlocked through growth (Q8). (c) Gear-based: whoever carries a medic kit can heal. Suggestion: (b) or (c), because a squad of one cannot depend on a fixed class. |
 
 ---
 
@@ -100,4 +103,5 @@ If the only soldier is downed, or the whole squad is, and recovery takes several
 | Q11 | Setting & tone | Fantasy mercenaries; weapons may modernise over a long campaign (I-10) | 2026-12-03 |
 | Q15 | What drives the move to newer weapons? | Map progress: each campaign map has an era; the first map uses the oldest weapons | 2026-12-03 |
 | Q16 | Is there magic? | No | 2026-12-03 |
+| Q18 | What carries over from one campaign map to the next? | Soldiers and their stats; gear is replaced by the new era's gear. More ways to make soldiers unique later | 2026-12-03 |
 | Q17 | Can a downed soldier die during the battle? | Downed = out for the rest of the battle; needs a medic (soldier skill or map location); damage taken costs recovery time | 2026-12-03 |
