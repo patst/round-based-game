@@ -67,12 +67,20 @@ The setting starts as fantasy, and weapons may move towards modern firearms over
 If the only soldier is downed, or the whole squad is, and recovery takes several strategic turns, the player can only wait. If the enemy counterattacks meanwhile (Q3), they lose sectors without being able to react.
 **Suggestions:** recovery is short in the early game, the first sectors include a healer location, the player can hire a temporary mercenary while the squad recovers, and the enemy does not counterattack in the first strategic turns of a map.
 
-### I-12 — Medic as a skill needs a skill system
-"Medic" is the first ability that not every soldier has. That brings in skills, classes or perks, which the design hasn't covered yet (Q19). Because the game starts with one soldier, the first soldier must be able to get medical help somehow, e.g. through a healer location on the map.
+### I-12 — Medic as a skill needs a skill system *(resolved)*
+Resolved 2026-12-03: Medicine is an attribute that every soldier has (GDD §4.5). A lone soldier can treat themself, and no separate skill system is needed.
 
 ### I-13 — Healing during a fight can remove the tension
 If a medic can heal again and again, the player can outlast any enemy, and getting hit no longer matters. That works against the decision that getting hit has a cost.
 **Suggestion:** limited bandages per battle (GDD §5.5), a high AP cost (4), and healing that restores only part of the HP.
+
+### I-14 — Use-based growth can be gamed, and agility snowballs
+- **Grinding:** if every action raises an attribute, players bandage scratches again and again or shoot at walls to train.
+  → Count only actions that matter: hits on enemies, HP actually healed, enemies spotted. Give fewer points at high values, and cap the gain per battle.
+- **Snowball:** agility gives more AP, more AP means more actions, and more actions mean faster growth. Strong soldiers get stronger faster.
+  → Growth depends on *successful, relevant* actions, not on the number of actions.
+- **Option (a) has its own risk:** with free points, players put everything into the strongest stat (issue I-1).
+- **More attributes thin out growth.** Every new attribute (like Medicine) spreads growth over more stats. Keep the attribute list short.
 
 ---
 
@@ -84,13 +92,12 @@ If a medic can heal again and again, the player can outlast any enemy, and getti
 | Q3 | Does the enemy counterattack? | Suggestion: yes, in a limited way. Sectors that border enemy sectors can be attacked, and the player either defends with a tactical battle or resolves it automatically. |
 | Q4 | What wins or loses the campaign? | e.g. capture the enemy HQ sector, or all sectors / lose all soldiers and money. |
 | Q5 | Maximum squad size in one battle? | Suggestion: 6. More units mean longer turns, which works against short phone sessions. |
-| Q6 | Overwatch or reaction fire? | Suggestion: yes, as a simple overwatch: spend your remaining AP to shoot at the first enemy that moves in view. |
-| Q7 | Unused AP | (a) Lost. (b) Up to 2 AP carry over to the next turn. **Suggestion: (b)**, because it rewards waiting. |
-| Q8 | How do soldiers grow? | (a) XP and levels with stat points. (b) Use-based: shooting raises marksmanship. |
+| Q6 | Overwatch: can a soldier watch an area during the enemy turn and attack the first enemy that moves into view? | Explained in GDD §4.3.4. Suggestion: yes, as an explicit order paid from ready AP. |
+| Q7 | The AP model (budget, leftover AP, reactions) | Draft in GDD §4.3, open points A1–A5 there. |
+| Q8b | What does a level up give? | (a) Free attribute points. (b) Attributes grow through use; level ups give a choice of special traits. Suggestion: (b), with the safeguards from issue I-14. |
 | Q12 | Battle length & save points | Can the player save mid-battle? Suggestion: autosave each turn, because mobile browsers kill background tabs. |
 | Q13 | Height levels in tactical maps? | Rooftops and hills give a height bonus but complicate pathing, line of sight and rendering. Suggestion: not in Milestone 1. |
 | Q14 | Monetization or distribution? | Hobby or open source, itch.io, PWA, app stores via a wrapper? This affects later requirements (PWA, offline). |
-| Q19 | How does a soldier get a skill like "medic"? (What the medic does is decided: heal wounded soldiers in a fight.) | (a) Classes: each soldier has one fixed role (medic, scout, archer …). (b) Learnable skills or perks, unlocked through growth (Q8). (c) Gear-based: whoever carries a medic kit can heal. Suggestion: (b) or (c), because a squad of one cannot depend on a fixed class. |
 
 ---
 
@@ -103,5 +110,7 @@ If a medic can heal again and again, the player can outlast any enemy, and getti
 | Q11 | Setting & tone | Fantasy mercenaries; weapons may modernise over a long campaign (I-10) | 2026-12-03 |
 | Q15 | What drives the move to newer weapons? | Map progress: each campaign map has an era; the first map uses the oldest weapons | 2026-12-03 |
 | Q16 | Is there magic? | No | 2026-12-03 |
+| Q19 | How does a soldier get the medic ability? | Medicine is an attribute (1–100) like agility. It sets how fast and how well bandages and medic kits work | 2026-12-03 |
+| Q8 | How do soldiers grow? | Experience points that lead to level ups. What a level up gives → Q8b | 2026-12-03 |
 | Q18 | What carries over from one campaign map to the next? | Soldiers and their stats; gear is replaced by the new era's gear. More ways to make soldiers unique later | 2026-12-03 |
 | Q17 | Can a downed soldier die during the battle? | Downed = out for the rest of the battle; needs a medic (soldier skill or map location); damage taken costs recovery time | 2026-12-03 |
