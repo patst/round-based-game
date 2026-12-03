@@ -29,7 +29,7 @@ An alternative is for agility to lower the AP *cost* of movement only.
 With IGOUGO turns, a side can move everyone and focus fire before the other side reacts. Combined with fog of war, the side that spots first often wins.
 **Suggestions:** overwatch or reaction fire (Q6), cover that makes a real difference, and enemies that start in non-alert patrols.
 
-### I-4 — The strategic layer has no loop yet
+### I-4 — The strategic layer has no loop yet *(resolved 2026-12-03: towns, hospitals, workshops, wages, stronghold; GDD §3)*
 "Take over sectors" is a goal, not a loop. If capturing a sector gives nothing and costs nothing, the map is only a level-select screen.
 The game needs to decide: **why** take a sector (resources, recruits, gear, access)? **What pushes back** (counterattacks, a timer, a rising enemy force)? **What do I spend things on?**
 Questions Q1 to Q4 address this.
@@ -64,7 +64,7 @@ The setting starts as fantasy, and weapons may move towards modern firearms over
 - **Stats.** Marksmanship must apply to bows and to firearms, so that a soldier's growth carries over between eras. This is already the case in GDD §4.5.
 - **Scope.** Every era multiplies the weapons, models and animations. → Fantasy only until Milestone 3. Gunpowder comes later, if at all.
 
-### I-11 — Recovery time can stall the game when the squad is small
+### I-11 — Recovery time can stall the game when the squad is small *(mostly resolved 2026-12-03: no counterattacks; the starting soldier never leaves; hospitals speed up recovery)*
 If the only soldier is downed, or the whole squad is, and recovery takes several strategic turns, the player can only wait. If the enemy counterattacks meanwhile (Q3), they lose sectors without being able to react.
 **Suggestions:** recovery is short in the early game, the first sectors include a healer location, the player can hire a temporary mercenary while the squad recovers, and the enemy does not counterattack in the first strategic turns of a map.
 
@@ -91,34 +91,45 @@ Without the trait, a soldier can't react during the enemy turn. Early in the gam
 Bleeding adds a status per soldier, damage at the start of each turn and an extra decision. That is good for tension, but the UI must make it obvious on a small screen.
 **Suggestion:** a clear bleeding icon on the soldier and in their portrait, plus a preview of "HP lost at the start of the next turn".
 
-### I-17 — A labels-only preview conflicts with "no hidden rules"
+### I-17 — A labels-only preview conflicts with "no hidden rules" *(resolved 2026-12-03: labels plus a visual gauge; long press for numbers proposed)*
 Design pillar 4 says hit chances and threats are always visible. With labels only ("likely"), players can't tell 61 % from 84 %, and can't see exactly how much a flank or a body part changes the odds. Hidden numbers also make the RNG feel less fair when a "likely" attack misses twice (I-6).
 **Suggestions:** keep labels as the default, and show exact numbers on a long press or in a setting. Or reword pillar 4 to "readable at a glance" without promising exact numbers.
 
-### I-18 — Flanking needs facing rules
+### I-18 — Flanking needs facing rules *(resolved 2026-12-03: facing decided, direction can be chosen at the end of a move)*
 Flank and rear bonuses (combat.md C5) need every unit to face a direction. That raises new questions (Q21): when does a unit turn, does turning cost MP, and how is facing shown in the isometric view on a phone?
+
+### I-19 — Wages without a hard loss
+Wages give time a cost, but there is no hard loss. If gold runs out, the player must never get stuck with nobody to fight.
+**Suggestion (GDD §3.4):** unpaid hired soldiers stop fighting and then leave, but the starting soldier always stays, and the first sector is a town with income.
+
+### I-20 — Paying real money for supplies later
+Selling supplies for real money makes the game pay-to-win: supplies buy weapons and armor. This matters a lot once multiplayer exists, and it pushes the economy design towards scarcity, which makes the game less fun.
+**Suggestion:** if money is ever involved, sell only cosmetics (soldier looks, banners) or the full game. Keep the decision away from the economy design until then.
+
+### I-21 — Little strategic pressure
+With no counterattacks, no loss and no turn limit, the strategic layer is mostly a free choice of the next fight. Wages are the only pressure. That is fine for a relaxed hobby game, but the map may feel static.
+**Suggestion:** enemy garrisons get slowly stronger (GDD §3.5), and counterattacks come back as an option in a later milestone.
 
 ---
 
 ## Open questions
 
-| # | Question | Options / my suggestion |
-|---|---|---|
-| Q2 | What resources exist? | Suggestion: one currency (money/supplies) plus recruits as a separate limit. Sectors produce income. |
-| Q3 | Does the enemy counterattack? | Suggestion: yes, in a limited way. Sectors that border enemy sectors can be attacked, and the player either defends with a tactical battle or resolves it automatically. |
-| Q4 | What wins or loses the campaign? | e.g. capture the enemy HQ sector, or all sectors / lose all soldiers and money. |
-| Q5 | Maximum squad size in one battle? | Suggestion: 6. More units mean longer turns, which works against short phone sessions. |
-| Q8b | What does a level up give? | (a) Free attribute points. (b) Attributes grow through use; level ups give a choice of special traits. Suggestion: (b), with the safeguards from issue I-14. |
-| Q12 | Battle length & save points | Can the player save mid-battle? Suggestion: autosave each turn, because mobile browsers kill background tabs. |
-| Q13 | Height levels in tactical maps? | Rooftops and hills give a height bonus but complicate pathing, line of sight and rendering. Suggestion: not in Milestone 1. |
-| Q14 | Monetization or distribution? | Hobby or open source, itch.io, PWA, app stores via a wrapper? This affects later requirements (PWA, offline). |
-| Q21 | Facing | Draft: a unit faces the direction of its last move or attack. Turning on the spot costs 1 MP. Facing is shown as a small arc at the unit's feet. Overwatch soldiers watch the arc they face. |
+_No open questions right now. Every gameplay rule marked [Proposed] in the GDD still waits for a final check in playtests._
 
 ---
 
 ## Resolved
 | # | Question | Answer | Date |
 |---|---|---|---|
+| Q2 | What resources exist? | Gold (towns: wages, hiring), supplies (workshops: items only); hospitals speed up recovery | 2026-12-03 |
+| Q3 | Does the enemy counterattack? | No, not for now | 2026-12-03 |
+| Q4 | What wins or loses the campaign? | Capture the stronghold to win a map; no hard loss | 2026-12-03 |
+| Q5 | Maximum squad size in one battle? | 6 | 2026-12-03 |
+| Q8b | What does a level up give? | One trait per level (levels 1–5, no starting trait); attributes grow through use | 2026-12-03 |
+| Q12 | Saving | Autosave at the start of each player turn | 2026-12-03 |
+| Q13 | Height levels? | Later, not in Milestone 1 | 2026-12-03 |
+| Q14 | Distribution | Private hobby for now; website/PWA | 2026-12-03 |
+| Q21 | Facing | Draft accepted, plus choosing the direction at the end of a move | 2026-12-03 |
 | Q1 | How does time pass on the sector map? | Turn-based | 2026-12-03 |
 | Q9 | Permadeath? | No: downed, then injured | 2026-12-03 |
 | Q10 | Art style | Low-poly 3D, orthographic camera | 2026-12-03 |

@@ -58,7 +58,7 @@ Decisions are also listed in the GDD decision log (§9).
 - **[Proposed]** A critical hit does ×1.5 damage and always causes bleeding.
 - **[Proposed]** Critical chance: 5 % base + marksmanship / 20 + 10 % for a head hit.
 - **[Decided]** Attacks from the **flank** or from **behind** raise the critical chance. **[Proposed]** +10 % from the flank, +20 % from behind.
-- This needs **facing**: every unit faces a direction. See Q21 in [open-questions.md](open-questions.md).
+- **[Decided]** Every unit faces a direction. The player can choose where a soldier looks at the end of a move (GDD §6).
 
 ## C6 — Survivability [Decided: balancing target, not a hard rule]
 - **[Decided]** A single hit **may** down a soldier if the weapon is strong enough. There is no special protection rule.
@@ -77,9 +77,9 @@ Decisions are also listed in the GDD decision log (§9).
 - Overwatch stays a trait (GDD §4.3.3).
 
 ## C9 — Attack preview [Decided: labels only]
-- **[Decided]** The attack preview shows **labels, not numbers**.
+- **[Decided]** The attack preview shows **labels plus a visual gauge**, not numbers.
+- **[Proposed]** A long press shows the exact numbers (issue I-17).
 - **[Proposed]** Labels:
   - Hit chance: *almost certain* (≥ 85 %), *likely* (60–84 %), *uncertain* (35–59 %), *unlikely* (15–34 %), *very unlikely* (< 15 %).
   - Damage: *light / moderate / heavy / may down the target*.
   - Critical chance: shown as an icon when it is raised (flank, behind, head).
-- See issue I-17.

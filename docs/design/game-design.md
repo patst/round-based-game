@@ -26,6 +26,8 @@ The player starts with one soldier, and builds a squad while taking over a map s
 The game runs in the browser on desktop (mouse/keyboard) and mobile (touch, portrait and landscape).
 Every interaction works with touch alone.
 
+**Distribution [Decided]:** a private hobby project for now. The target is a website that can be installed as a **PWA** (Progressive Web App), including offline play. App stores are not planned.
+
 ### 1.3 Multiplayer [Decided: not now, design must allow it]
 Single player only for now. The architecture must not rule out multiplayer later (see ADR-0003).
 
@@ -69,24 +71,45 @@ Campaign: map 1 (era 1) → map 2 (era 2) → …
 - The map is a graph of sectors, each adjacent to some others. **[Proposed]**
 - The player can only attack sectors that border sectors they own. **[Proposed]**
 
-### 3.2 Sectors [Proposed]
+### 3.2 Sectors [Decided: sector types with yields; Proposed: details]
 Each sector has:
-- a **type** (e.g. town, outpost, farm, mine, wilderness), which sets its tactical map and its reward;
+- a **type**, which sets its tactical map and what it gives the owner;
 - an **owner** (player, enemy faction, neutral);
-- a **garrison strength** (how many enemies, of what quality);
-- a **yield** per strategic turn (money, recruits, equipment or intel).
+- a **garrison strength** (how many enemies, of what quality).
+
+| Sector type | Gives the owner | Status |
+|---|---|---|
+| **Town / city** | **Gold** each strategic turn; a **tavern** to hire new soldiers | [Decided] |
+| **Hospital** (healer's house, temple) | Faster recovery for soldiers resting there; treats downed soldiers (§5.3) | [Decided] |
+| **Workshop** (forge, fletcher) | **Supplies** each strategic turn | [Decided] |
+| **Stronghold** | The enemy's main base. Capturing it finishes the map (§3.6) | [Decided] |
+| Wilderness, outpost | Nothing or little; access to other sectors | [Proposed] |
 
 ### 3.3 Strategic time [Decided: turn-based]
 The sector map is turn-based. In each strategic turn, the player acts (attacks a sector, moves or recruits), then the enemy factions act.
 Sector yields are paid once per strategic turn. **[Proposed]**
+**[Decided]** Time costs money: soldiers are paid **wages** every strategic turn (§3.4). Waiting for recovery therefore has a real cost.
 
-### 3.4 Economy and recruiting [Open — Q2]
-Recruiting soldiers, buying gear and healing wounded soldiers cost resources. Captured sectors produce those resources.
+### 3.4 Economy and recruiting [Decided: two resources]
+| Resource | Comes from | Pays for |
+|---|---|---|
+| **Gold** | towns | wages per strategic turn, hiring new soldiers |
+| **Supplies** | workshops | items: arrows and bolts, bandages, medic kits, weapons, armor |
 
-### 3.5 Enemy reaction [Open — Q3]
-Can the enemy counterattack sectors the player owns?
+- **[Decided]** Supplies are the only way to get items. Shops and workshops take supplies, not gold.
+- **[Decided]** New soldiers are **hired in towns** (taverns) for gold. Better towns offer better recruits. **[Proposed]**
+- **[Proposed]** Hospitals speed up recovery of soldiers resting there. Hospital care costs nothing extra.
+- **[Proposed]** The first sector the player owns is a small town, so there is income from the start.
+- **[Proposed]** When the player can't pay wages: unpaid hired soldiers refuse to fight after 2 strategic turns, and leave after 4. The **starting soldier never leaves**, so the game can't get stuck (issue I-19).
+- **Later [Idea]:** supplies could also be bought with real money. See issue I-20 before deciding.
 
-### 3.6 Win and loss [Open — Q4]
+### 3.5 Enemy reaction [Decided: no counterattacks for now]
+The enemy does not attack sectors the player owns. A captured sector stays captured. Counterattacks may be added later.
+**[Proposed]** Enemy factions still act in their own turn: they reinforce their remaining garrisons slowly, so the map does not stand still.
+
+### 3.6 Win and loss [Decided]
+- **[Decided]** A map is won by **capturing the enemy stronghold**. That unlocks the next map and its weapon era (§2.2). The player decides how many other sectors to take first.
+- **[Decided]** There is **no hard loss.** Lost battles cost time, wages, recovery turns and maybe gear, but the player can always try again.
 
 ---
 
@@ -94,7 +117,8 @@ Can the enemy counterattack sectors the player owns?
 
 ### 4.1 Map [Proposed]
 - An isometric tile grid, roughly 20×20 to 40×40 tiles. Each sector type has a hand-made template, varied by procedural changes.
-- Tile properties: walkable, movement cost, cover (none/half/full), height level (maybe later), blocks line of sight.
+- Tile properties: walkable, movement cost, cover (none/half/full), blocks line of sight.
+- **Height [Decided: later, not in Milestone 1].** Maps are flat at first. Each tile already stores a height value (0), so hills, walls and towers can be added later without changing the data format.
 - Interactable objects: crates, doors, terminals.
 
 ### 4.2 Turn structure [Decided: player side acts, then the computer side acts]
@@ -195,7 +219,7 @@ The AI uses the same `Command`s as the player.
 
 ### 5.1 Squad [Decided: start with one soldier]
 - The player starts with **one** soldier. See issue I-2 for risks.
-- Maximum squad size in one battle: [Open — Q5]. Suggestion: 6.
+- **[Decided]** At most **6 soldiers** take part in one battle. The player can own more and rotate them, e.g. while some recover.
 
 ### 5.1a Making soldiers unique [Decided: soldiers carry over; Proposed: more ideas later]
 Soldiers carry over between campaign maps (§2.2), so the player becomes attached to them. More ways to make each soldier unique can come later.
@@ -205,13 +229,14 @@ Ideas to look at then **[Proposed]**:
 - a battle record: kills, battles survived, sectors taken;
 - the player can rename soldiers and change how they look.
 
-### 5.2 Growth [Decided: experience points lead to level ups]
-- **[Decided]** Soldiers earn **experience points (XP)**. Enough XP gives a **level up**.
-- **[Proposed]** XP comes from hits and kills, healing, taking objectives and winning a battle.
-- **[Open — Q8b]** What a level up gives. Two options are under discussion:
-  - **(a) Free points:** each level up gives points that the player puts into any attributes.
-  - **(b) Use-based growth + traits:** attributes grow from what the soldier does (shooting raises marksmanship, treating wounds raises medicine). Level ups give a choice of **special traits** instead (e.g. "Steady hand": +10 % hit chance on aimed attacks).
-- **[Proposed]** Option (b). See issue I-14 for its risks and fixes.
+### 5.2 Growth [Decided: XP and levels 1–5, use-based attributes, one trait per level]
+- **[Decided]** Soldiers earn **experience points (XP)**. Enough XP gives a **level up**. Levels go from **1 to 5**.
+- **[Decided]** **Attributes grow through use**: shooting raises marksmanship, treating wounds raises medicine, and so on.
+  - **[Proposed]** Only meaningful actions count (hits on enemies, real bleeding stopped, enemies spotted), with fewer gains at high values and a cap per battle (issue I-14).
+- **[Decided]** Each level up gives **one trait**, chosen by the player from a few offered (e.g. 1 of 3). A level-1 soldier has **no trait**, so a level-5 veteran has 4 traits.
+- **[Proposed]** XP comes from hits and kills, stopping bleeding, objectives and winning a battle.
+- **[Proposed]** First traits: *Overwatch* (§4.3.3), *Evasive*, *Tough* (combat.md C1), *Steady hand* (+10 % hit chance on aimed attacks), *Field medic* (bandaging costs 1 AP less), *Pack mule* (+50 % carry limit).
+- **[Decided]** Level 5 is the cap for now. **Later [Idea]:** XP beyond the cap could improve traits a soldier already has.
 
 ### 5.3 Death, injury and recovery [Decided: downed, then injured; no permadeath]
 - **[Decided]** A soldier at 0 HP is **downed**. They cannot be used for the rest of the battle; no one can revive them during the fight.
@@ -258,6 +283,9 @@ Crates contain loot.
 - **UI:** HTML overlay with big touch targets (at least 44 px). Action bar at the bottom. MP and AP shown as two rows of pips.
 - **Soldier status [Decided]:** each soldier's health bar and portrait icon show bleeding and other states (downed, overwatch).
 - **Undo:** a move that revealed nothing new can be undone.
+- **Saving [Decided]:** the game saves automatically at the **start of each player turn**. If the browser closes the tab, the player continues at the start of that turn. **[Proposed]** No manual saves in battles. The seeded RNG means repeating the same actions gives the same results.
+- **Facing [Decided]:** units face a direction (needed for flank attacks, combat.md C5). The player can also **choose the direction a soldier looks at the end of a move**. **[Proposed]** Choosing it at the end of a move is free; turning on the spot later costs 1 MP.
+- **Attack preview [Decided]:** labels (e.g. "likely") together with a **visual gauge** that shows the chance at a glance. **[Proposed]** A long press shows the exact numbers.
 
 ---
 
@@ -297,6 +325,17 @@ Prototypes use CC0 fantasy asset packs (glTF). The engine is three.js (ADR-0002)
 | 2026-12-03 | Bleeding shown on health bar and portrait icon | §4.6, §6, I-16 |
 | 2026-12-03 | Combat factors decided: stances, small agility dodge, defensive traits, one damage value + armor piercing, head/torso/legs, % armor, flank/rear crits, no grazes, auto-duck, labels-only preview | combat.md C1–C9 |
 | 2026-12-03 | Correction: one-hit downs are allowed; the goal is that starting soldiers survive about 3–4 early hits | combat.md C6 |
+| 2026-12-03 | Sector types: towns (gold, hiring), hospitals (recovery), workshops (supplies), stronghold | §3.2, Q2 |
+| 2026-12-03 | Gold for wages and hiring; supplies only for items; wages per turn give time a cost | §3.3, §3.4, Q2 |
+| 2026-12-03 | No enemy counterattacks for now | §3.5, Q3 |
+| 2026-12-03 | Map won by capturing the stronghold; no hard loss | §3.6, Q4 |
+| 2026-12-03 | Up to 6 soldiers per battle | §5.1, Q5 |
+| 2026-12-03 | Levels 1–5, use-based attributes, one trait per level, no starting trait | §5.2, Q8b |
+| 2026-12-03 | Autosave at the start of each player turn | §6, Q12 |
+| 2026-12-03 | Height levels later, not in Milestone 1 | §4.1, Q13 |
+| 2026-12-03 | Private hobby for now; website/PWA as target | §1.2, Q14 |
+| 2026-12-03 | Facing, with a chosen direction at the end of a move | §6, Q21 |
+| 2026-12-03 | Attack preview: labels plus a visual gauge | §6, I-17 |
 | 2026-12-03 | Weapons modernise in steps (steel → early gunpowder → flintlock → rifles) | §1.4, I-10 |
 | 2026-12-03 | Strategic map is turn-based | §3.3, Q1 |
 | 2026-12-03 | 0 HP means downed, then injured (no permadeath) | §5.3, Q9 |
