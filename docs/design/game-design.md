@@ -100,7 +100,11 @@ Sector yields are paid once per strategic turn. **[Proposed]**
 - **[Decided]** New soldiers are **hired in towns** (taverns) for gold. Better towns offer better recruits. **[Proposed]**
 - **[Proposed]** Hospitals speed up recovery of soldiers resting there. Hospital care costs nothing extra.
 - **[Proposed]** The first sector the player owns is a small town, so there is income from the start.
-- **[Proposed]** When the player can't pay wages: unpaid hired soldiers refuse to fight after 2 strategic turns, and leave after 4. The **starting soldier never leaves**, so the game can't get stuck (issue I-19).
+- **[Decided]** A soldier is paid **wages from the moment they are hired**, every strategic turn, also while recovering.
+- **[Decided]** The player can **dismiss** a soldier at any time to lower their expenses.
+  - **[Proposed]** A dismissed soldier goes back to the tavern of the nearest owned town and can be hired again for a few strategic turns, at their old level. After that they are gone.
+- **[Proposed]** The **starting soldier** is the band's leader: they cost no wages and can't be dismissed. The game can't get stuck without a fighter (issue I-19).
+- **[Proposed]** If the player still can't pay wages: unpaid soldiers refuse to fight until paid, and leave after 3 strategic turns without pay.
 - **Later [Idea]:** supplies could also be bought with real money. See issue I-20 before deciding.
 
 ### 3.5 Enemy reaction [Decided: no counterattacks for now]
@@ -336,6 +340,7 @@ Prototypes use CC0 fantasy asset packs (glTF). The engine is three.js (ADR-0002)
 | 2026-12-03 | Private hobby for now; website/PWA as target | §1.2, Q14 |
 | 2026-12-03 | Facing, with a chosen direction at the end of a move | §6, Q21 |
 | 2026-12-03 | Attack preview: labels plus a visual gauge | §6, I-17 |
+| 2026-12-03 | Wages start at hiring; soldiers can be dismissed to save gold | §3.4, I-19 |
 | 2026-12-03 | Weapons modernise in steps (steel → early gunpowder → flintlock → rifles) | §1.4, I-10 |
 | 2026-12-03 | Strategic map is turn-based | §3.3, Q1 |
 | 2026-12-03 | 0 HP means downed, then injured (no permadeath) | §5.3, Q9 |

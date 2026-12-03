@@ -98,7 +98,7 @@ Design pillar 4 says hit chances and threats are always visible. With labels onl
 ### I-18 — Flanking needs facing rules *(resolved 2026-12-03: facing decided, direction can be chosen at the end of a move)*
 Flank and rear bonuses (combat.md C5) need every unit to face a direction. That raises new questions (Q21): when does a unit turn, does turning cost MP, and how is facing shown in the isometric view on a phone?
 
-### I-19 — Wages without a hard loss
+### I-19 — Wages without a hard loss *(resolved 2026-12-03: wages start at hiring, soldiers can be dismissed; proposed: the leader costs no wages and can't be dismissed, GDD §3.4)*
 Wages give time a cost, but there is no hard loss. If gold runs out, the player must never get stuck with nobody to fight.
 **Suggestion (GDD §3.4):** unpaid hired soldiers stop fighting and then leave, but the starting soldier always stays, and the first sector is a town with income.
 
