@@ -83,13 +83,20 @@ If a medic can heal again and again, the player can outlast any enemy, and getti
 - **Option (a) has its own risk:** with free points, players put everything into the strongest stat (issue I-1).
 - **More attributes thin out growth.** Every new attribute (like Medicine) spreads growth over more stats. Keep the attribute list short.
 
-### I-15 — Overwatch as a trait leaves early soldiers without reactions *(agreed; solved in the combat design, [combat.md](combat.md))*
+### I-15 — Overwatch as a trait leaves early soldiers without reactions *(resolved 2026-12-03: auto-duck for everyone, and early enemies lack overwatch too; combat.md C8)*
 Without the trait, a soldier can't react during the enemy turn. Early in the game, when the squad is one or two untrained soldiers, the "whoever shoots first wins" problem (I-3) is at its worst.
 **Suggestions:** overwatch is one of the first traits a soldier can pick (level 2). Or every soldier gets a weak basic reaction (e.g. −20 % hit chance), and the trait makes it strong. Early enemies don't have the trait either.
 
 ### I-16 — Bleeding adds bookkeeping *(resolved 2026-12-03: shown on the health bar and portrait icon, GDD §4.6)*
 Bleeding adds a status per soldier, damage at the start of each turn and an extra decision. That is good for tension, but the UI must make it obvious on a small screen.
 **Suggestion:** a clear bleeding icon on the soldier and in their portrait, plus a preview of "HP lost at the start of the next turn".
+
+### I-17 — A labels-only preview conflicts with "no hidden rules"
+Design pillar 4 says hit chances and threats are always visible. With labels only ("likely"), players can't tell 61 % from 84 %, and can't see exactly how much a flank or a body part changes the odds. Hidden numbers also make the RNG feel less fair when a "likely" attack misses twice (I-6).
+**Suggestions:** keep labels as the default, and show exact numbers on a long press or in a setting. Or reword pillar 4 to "readable at a glance" without promising exact numbers.
+
+### I-18 — Flanking needs facing rules
+Flank and rear bonuses (combat.md C5) need every unit to face a direction. That raises new questions (Q21): when does a unit turn, does turning cost MP, and how is facing shown in the isometric view on a phone?
 
 ---
 
@@ -105,6 +112,7 @@ Bleeding adds a status per soldier, damage at the start of each turn and an extr
 | Q12 | Battle length & save points | Can the player save mid-battle? Suggestion: autosave each turn, because mobile browsers kill background tabs. |
 | Q13 | Height levels in tactical maps? | Rooftops and hills give a height bonus but complicate pathing, line of sight and rendering. Suggestion: not in Milestone 1. |
 | Q14 | Monetization or distribution? | Hobby or open source, itch.io, PWA, app stores via a wrapper? This affects later requirements (PWA, offline). |
+| Q21 | Facing | Draft: a unit faces the direction of its last move or attack. Turning on the spot costs 1 MP. Facing is shown as a small arc at the unit's feet. Overwatch soldiers watch the arc they face. |
 
 ---
 

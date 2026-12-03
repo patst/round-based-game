@@ -142,10 +142,10 @@ Mira: agility 60 → **6 MP**, **4 AP**.
 | Action | Cost | Notes |
 |---|---|---|
 | Move 1 tile (orthogonal) | 1 MP | Rough terrain ×2. Diagonal moves are allowed and cost 1.5 MP (rounded per path). |
-| Change stance (crouch/stand) | 1 MP | Crouching improves cover and accuracy. |
+| Change stance (standing/ducked) | 1 MP | Ducked: harder to hit, better cover; moving while ducked costs 2 MP per tile. Auto-duck when attacked (combat.md C8). |
 | Melee attack (adjacent) | 2 AP | Strength adds damage. |
 | Ranged attack (snap) | 2 AP | Bow, crossbow, thrown weapon; later firearms. |
-| Ranged attack (aimed) | 3 AP | +accuracy |
+| Ranged attack (aimed) | 3 AP | +accuracy, choose a body part (combat.md C3) |
 | Reload | 1–2 AP | Bow 0 (part of the attack), crossbow 2, early firearms 2+. |
 | Open crate / door | 1 AP | |
 | Use item (bomb, potion) | 2 AP | |
@@ -157,7 +157,7 @@ Mira: agility 60 → **6 MP**, **4 AP**.
 Range 1 to 100.
 | Attribute | Effect |
 |---|---|
-| **Agility** | Movement points (§4.3), chance to dodge, sneaking |
+| **Agility** | Movement points (§4.3), small dodge chance (at most −10 % hit chance at 100, combat.md C1), sneaking |
 | **Marksmanship** (precision) | Hit chance with ranged weapons (bows, crossbows, throwing, later firearms) |
 | **Strength** | Carry weight, melee damage and hit chance, throwing range, drawing heavy bows |
 | **Health** | Hit points |
@@ -167,9 +167,10 @@ Range 1 to 100.
 
 Plus **derived values**: HP, carry capacity, sight range.
 
-### 4.6 Combat [Open — in discussion, see [combat.md](combat.md)]
+### 4.6 Combat [Decided: main factors; details in [combat.md](combat.md)]
 Combat has its own design document: [combat.md](combat.md). Its decided rules so far:
-- **[Decided]** A soldier's health bar is never emptied at once: one hit can't take a soldier from full health to downed.
+- **[Decided]** Factors: hit chance (marksmanship, weapon, aiming, range, cover, stance, small agility dodge), one damage value plus armor piercing, three body parts (head, torso, legs), armor as a percentage, criticals raised by flank and rear attacks, hit or miss (no grazes). See [combat.md](combat.md).
+- **[Decided]** Strong weapons may down a soldier in one hit. Balancing target: a starting soldier survives about 3–4 typical early-game hits (combat.md C6).
 - **[Decided]** Wounded soldiers **bleed**: they lose HP at the start of each of their turns until someone treats the wound. Treatment in a fight stops the bleeding but never restores the soldier completely (§5.5).
 - **[Decided]** Bleeding is shown on the soldier's **health bar** and on their **portrait icon**, so it is visible without opening a menu.
 - **[Decided]** A soldier at 0 HP is **downed**, not killed (§5.3). A downed soldier cannot act for the rest of the battle.
@@ -294,6 +295,8 @@ Prototypes use CC0 fantasy asset packs (glTF). The engine is three.js (ADR-0002)
 | 2026-12-03 | No AP/MP conversion for now | §4.3.1, Q20 |
 | 2026-12-03 | Combat gets its own design discussion; no instant 0 HP from one hit | §4.6, combat.md |
 | 2026-12-03 | Bleeding shown on health bar and portrait icon | §4.6, §6, I-16 |
+| 2026-12-03 | Combat factors decided: stances, small agility dodge, defensive traits, one damage value + armor piercing, head/torso/legs, % armor, flank/rear crits, no grazes, auto-duck, labels-only preview | combat.md C1–C9 |
+| 2026-12-03 | Correction: one-hit downs are allowed; the goal is that starting soldiers survive about 3–4 early hits | combat.md C6 |
 | 2026-12-03 | Weapons modernise in steps (steel → early gunpowder → flintlock → rifles) | §1.4, I-10 |
 | 2026-12-03 | Strategic map is turn-based | §3.3, Q1 |
 | 2026-12-03 | 0 HP means downed, then injured (no permadeath) | §5.3, Q9 |
