@@ -119,18 +119,18 @@ Both are small numbers, shown as two rows of pips on the screen (boots for MP, a
   - **[Decided]** Heavy loads lower MP: items have a weight (§5.4). −1 MP above the carry limit, −2 MP above 1.5× the limit.
   - A soldier who can stand always keeps at least 1 MP.
 - **AP** = **4** for everyone. Wounds and weight do not change AP.
-- **Conversion [Proposed]:** unused AP can become MP (1 AP → 2 MP), so a soldier can still dash. MP can **not** become AP, so agility can never buy extra attacks.
+- **No conversion [Decided, for now]:** AP and MP can't be turned into each other. A dash (AP → MP) may come back later as a trait.
 
 #### 4.3.2 Leftover points [Decided: at least 2 MP carry over; Proposed: the rest]
 - **Leftover MP:** up to **2 MP** carry over to the next turn. **[Decided: at least 2]**
-- **Leftover AP:** stay ready during the enemy turn and pay for **reactions** (e.g. overwatch, §4.3.3). AP still unused when your next turn starts are lost. **[Proposed]** Keeping AP for the next turn would let a soldier save up for a burst of attacks.
+- **Leftover AP [Decided]:** do **not** carry over. Only a soldier with the overwatch trait can use leftover AP, for reactions during the enemy turn (§4.3.3). All other leftover AP are discarded at the end of the turn.
 
 #### 4.3.3 Overwatch [Decided: a trait that soldiers can learn]
 **Overwatch** means a soldier watches an area during the enemy's turn and attacks automatically when an enemy moves into view.
 - **[Decided]** Overwatch is a **trait** that a soldier can learn at a level up (§5.2), like other traits.
 - **[Proposed]** A soldier with the trait gives the overwatch order (0 AP). During the enemy turn, the first enemy that moves inside the soldier's view and range triggers a snap attack, paid from leftover AP. If enough AP are left, they can react again.
 - **[Proposed]** Enemies with the trait (e.g. veteran archers) can do the same.
-- See issue I-15: without the trait, nobody can react, especially early in the game.
+- See issue I-15: without the trait, nobody can react, especially early in the game. **[Decided]** This gets solved as part of the combat design ([combat.md](combat.md)).
 
 #### 4.3.4 Example
 Mira: agility 60 → **6 MP**, **4 AP**.
@@ -152,7 +152,6 @@ Mira: agility 60 → **6 MP**, **4 AP**.
 | Treat wound: bandage | 1–2 AP | Stops bleeding (§4.6). See §5.5. |
 | Treat wound: medic kit | 2–3 AP | Stops bleeding and restores some HP. See §5.5. |
 | Overwatch | 0 AP to give the order | Needs the trait. Reactions are paid from leftover AP (§4.3.3). |
-| Dash | converts 1 AP → 2 MP | §4.3.1 |
 
 ### 4.5 Soldier attributes [Decided: individual attributes; this list is Proposed]
 Range 1 to 100.
@@ -168,14 +167,13 @@ Range 1 to 100.
 
 Plus **derived values**: HP, carry capacity, sight range.
 
-### 4.6 Combat [Proposed]
-- **Hit chance** = marksmanship-based value + weapon accuracy − distance penalty − target cover − target stance, clamped to 5–95 %. The chance is shown **before** the player confirms the shot.
-- Damage is a range per weapon, reduced by armor.
-- Melee attacks need an adjacent target. Their hit chance uses strength and agility instead of marksmanship. **[Proposed]**
-- **Bleeding [Decided]:** a soldier who is hit and wounded **bleeds**: they lose HP at the start of each of their turns until someone treats the wound. Treating a wound in a fight stops the bleeding but does **not** restore the soldier completely (§5.5).
-  - **[Proposed]** Bleeding costs 1 HP per turn per untreated wound, up to 3 HP per turn. Bleeding can make a soldier downed, but never kills them (§5.3).
-- A soldier at 0 HP is **downed**, not killed (§5.3). A downed soldier cannot act for the rest of the battle. This matters a lot while the squad is one soldier.
-- All randomness uses the seeded RNG in the game state (ADR-0003).
+### 4.6 Combat [Open — in discussion, see [combat.md](combat.md)]
+Combat has its own design document: [combat.md](combat.md). Its decided rules so far:
+- **[Decided]** A soldier's health bar is never emptied at once: one hit can't take a soldier from full health to downed.
+- **[Decided]** Wounded soldiers **bleed**: they lose HP at the start of each of their turns until someone treats the wound. Treatment in a fight stops the bleeding but never restores the soldier completely (§5.5).
+- **[Decided]** Bleeding is shown on the soldier's **health bar** and on their **portrait icon**, so it is visible without opening a menu.
+- **[Decided]** A soldier at 0 HP is **downed**, not killed (§5.3). A downed soldier cannot act for the rest of the battle.
+- **[Decided]** All randomness uses the seeded RNG in the game state (ADR-0003).
 
 ### 4.7 Line of sight & fog of war [Proposed]
 - Every soldier has a sight radius. The player sees only what their soldiers see. Tiles that were seen earlier show the terrain but not the units on it.
@@ -256,7 +254,8 @@ Crates contain loot.
 - **Select / act:** tap a soldier to select them. Tap a tile to see the path and AP cost. Tap the same tile again to confirm. Desktop uses the same flow; hover adds a preview.
 - **Camera:** pan by drag, zoom by pinch or wheel. Rotate the view in 90° steps, which shows units that walls hide.
 - **Occlusion:** walls and roofs between the camera and units become see-through or cut away.
-- **UI:** HTML overlay with big touch targets (at least 44 px). Action bar at the bottom. AP shown as pips.
+- **UI:** HTML overlay with big touch targets (at least 44 px). Action bar at the bottom. MP and AP shown as two rows of pips.
+- **Soldier status [Decided]:** each soldier's health bar and portrait icon show bleeding and other states (downed, overwatch).
 - **Undo:** a move that revealed nothing new can be undone.
 
 ---
@@ -291,6 +290,10 @@ Prototypes use CC0 fantasy asset packs (glTF). The engine is three.js (ADR-0002)
 | 2026-12-03 | Wounds (even bandaged) and weight lower movement; items have weight | §4.3.1, §5.4, A4 |
 | 2026-12-03 | At least 2 MP carry over | §4.3.2, A5 |
 | 2026-12-03 | Wounded soldiers bleed; treatment in a fight stops bleeding but never restores fully | §4.6, §5.5 |
+| 2026-12-03 | Leftover AP are discarded; only overwatch soldiers use them in the enemy turn | §4.3.2, Q7 |
+| 2026-12-03 | No AP/MP conversion for now | §4.3.1, Q20 |
+| 2026-12-03 | Combat gets its own design discussion; no instant 0 HP from one hit | §4.6, combat.md |
+| 2026-12-03 | Bleeding shown on health bar and portrait icon | §4.6, §6, I-16 |
 | 2026-12-03 | Weapons modernise in steps (steel → early gunpowder → flintlock → rifles) | §1.4, I-10 |
 | 2026-12-03 | Strategic map is turn-based | §3.3, Q1 |
 | 2026-12-03 | 0 HP means downed, then injured (no permadeath) | §5.3, Q9 |

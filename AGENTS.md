@@ -13,7 +13,7 @@ Multiplayer is planned for later, and that affects the architecture today (see A
 
 | Topic | Location |
 |---|---|
-| Game design (source of truth for rules) | [docs/design/game-design.md](docs/design/game-design.md) |
+| Game design (source of truth for rules) | [docs/design/game-design.md](docs/design/game-design.md), combat details in [docs/design/combat.md](docs/design/combat.md) |
 | Open design questions & known issues | [docs/design/open-questions.md](docs/design/open-questions.md) |
 | Architecture overview | [docs/architecture/overview.md](docs/architecture/overview.md) |
 | Architecture Decision Records | [docs/adr/](docs/adr/) |

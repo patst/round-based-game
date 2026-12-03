@@ -83,11 +83,11 @@ If a medic can heal again and again, the player can outlast any enemy, and getti
 - **Option (a) has its own risk:** with free points, players put everything into the strongest stat (issue I-1).
 - **More attributes thin out growth.** Every new attribute (like Medicine) spreads growth over more stats. Keep the attribute list short.
 
-### I-15 — Overwatch as a trait leaves early soldiers without reactions
+### I-15 — Overwatch as a trait leaves early soldiers without reactions *(agreed; solved in the combat design, [combat.md](combat.md))*
 Without the trait, a soldier can't react during the enemy turn. Early in the game, when the squad is one or two untrained soldiers, the "whoever shoots first wins" problem (I-3) is at its worst.
 **Suggestions:** overwatch is one of the first traits a soldier can pick (level 2). Or every soldier gets a weak basic reaction (e.g. −20 % hit chance), and the trait makes it strong. Early enemies don't have the trait either.
 
-### I-16 — Bleeding adds bookkeeping
+### I-16 — Bleeding adds bookkeeping *(resolved 2026-12-03: shown on the health bar and portrait icon, GDD §4.6)*
 Bleeding adds a status per soldier, damage at the start of each turn and an extra decision. That is good for tension, but the UI must make it obvious on a small screen.
 **Suggestion:** a clear bleeding icon on the soldier and in their portrait, plus a preview of "HP lost at the start of the next turn".
 
@@ -101,8 +101,6 @@ Bleeding adds a status per soldier, damage at the start of each turn and an extr
 | Q3 | Does the enemy counterattack? | Suggestion: yes, in a limited way. Sectors that border enemy sectors can be attacked, and the player either defends with a tactical battle or resolves it automatically. |
 | Q4 | What wins or loses the campaign? | e.g. capture the enemy HQ sector, or all sectors / lose all soldiers and money. |
 | Q5 | Maximum squad size in one battle? | Suggestion: 6. More units mean longer turns, which works against short phone sessions. |
-| Q7 | What happens to leftover action points (AP)? | Draft (GDD §4.3.2): they pay for reactions during the enemy turn, then expire. Leftover MP: up to 2 carry over (decided). Needs your confirmation. |
-| Q20 | Can unused AP be converted into movement (a "dash": 1 AP → 2 MP)? | Suggestion: yes, one way only. MP never become AP. |
 | Q8b | What does a level up give? | (a) Free attribute points. (b) Attributes grow through use; level ups give a choice of special traits. Suggestion: (b), with the safeguards from issue I-14. |
 | Q12 | Battle length & save points | Can the player save mid-battle? Suggestion: autosave each turn, because mobile browsers kill background tabs. |
 | Q13 | Height levels in tactical maps? | Rooftops and hills give a height bonus but complicate pathing, line of sight and rendering. Suggestion: not in Milestone 1. |
@@ -119,6 +117,8 @@ Bleeding adds a status per soldier, damage at the start of each turn and an extr
 | Q11 | Setting & tone | Fantasy mercenaries; weapons may modernise over a long campaign (I-10) | 2026-12-03 |
 | Q15 | What drives the move to newer weapons? | Map progress: each campaign map has an era; the first map uses the oldest weapons | 2026-12-03 |
 | Q16 | Is there magic? | No | 2026-12-03 |
+| Q7 | What happens to leftover AP? | Discarded at the end of the turn. Only soldiers with the overwatch trait use them in the enemy turn | 2026-12-03 |
+| Q20 | Can AP be converted into MP (dash)? | No, not for now | 2026-12-03 |
 | Q6 | Overwatch? | Yes, as a trait a soldier can learn (risk: I-15) | 2026-12-03 |
 | Q19 | How does a soldier get the medic ability? | Medicine is an attribute (1–100) like agility. It sets how fast and how well bandages and medic kits work | 2026-12-03 |
 | Q8 | How do soldiers grow? | Experience points that lead to level ups. What a level up gives → Q8b | 2026-12-03 |
