@@ -1,0 +1,173 @@
+# Game Design Document
+
+This document is the source of truth for the game rules. Code refers to its sections (`GDD §x.y`).
+
+**Status tags:** each decision is tagged.
+- **[Decided]** — the product owner agreed to it.
+- **[Proposed]** — a suggestion that waits for review.
+- **[Open]** — undecided; see [open-questions.md](open-questions.md).
+
+Change history: see git log. Large changes also get an entry in §9.
+
+---
+
+## 1. Vision
+
+A turn-based squad-tactics game with an isometric view. It runs in the browser on phones and desktops.
+The player starts with one soldier, and builds a squad while taking over a map sector by sector.
+
+### 1.1 Design pillars [Proposed]
+1. **Every action point counts.** Decisions are made in AP. There are few actions, and each one matters.
+2. **Your soldiers are individuals.** Attributes, growth and loss make each soldier personal.
+3. **Short sessions.** One tactical battle takes about 10 to 20 minutes, which suits phone play.
+4. **Readable at a glance.** Hit chances, AP costs and threats are always visible. There are no hidden rules.
+
+### 1.2 Platforms [Decided]
+The game runs in the browser on desktop (mouse/keyboard) and mobile (touch, portrait and landscape).
+Every interaction works with touch alone.
+
+### 1.3 Multiplayer [Decided: not now, design must allow it]
+Single player only for now. The architecture must not rule out multiplayer later (see ADR-0003).
+
+---
+
+## 2. Game structure — two layers [Proposed]
+
+```
+Strategic layer (map of sectors)
+   └─ select sector → Tactical layer (isometric, turn-based battle)
+                           └─ result → back to strategic layer
+```
+
+## 3. Strategic layer (sector map)
+
+### 3.1 Map [Decided: map with sectors to take over]
+- The map is a graph of sectors, each adjacent to some others. **[Proposed]**
+- The player can only attack sectors that border sectors they own. **[Proposed]**
+
+### 3.2 Sectors [Proposed]
+Each sector has:
+- a **type** (e.g. town, outpost, farm, mine, wilderness), which sets its tactical map and its reward;
+- an **owner** (player, enemy faction, neutral);
+- a **garrison strength** (how many enemies, of what quality);
+- a **yield** per strategic turn (money, recruits, equipment or intel).
+
+### 3.3 Strategic time [Open — Q1]
+How time passes on the sector map: turn-based or real-time with pause.
+
+### 3.4 Economy and recruiting [Open — Q2]
+Recruiting soldiers, buying gear and healing wounded soldiers cost resources. Captured sectors produce those resources.
+
+### 3.5 Enemy reaction [Open — Q3]
+Can the enemy counterattack sectors the player owns?
+
+### 3.6 Win and loss [Open — Q4]
+
+---
+
+## 4. Tactical layer (sector battle)
+
+### 4.1 Map [Proposed]
+- An isometric tile grid, roughly 20×20 to 40×40 tiles. Each sector type has a hand-made template, varied by procedural changes.
+- Tile properties: walkable, movement cost, cover (none/half/full), height level (maybe later), blocks line of sight.
+- Interactable objects: crates, doors, terminals.
+
+### 4.2 Turn structure [Decided: player side acts, then the computer side acts]
+- **Side-based turns (IGOUGO).** The player moves all their soldiers in any order and can switch between soldiers freely. Then they end the turn, and all NPCs act.
+- A soldier can split their AP: move, shoot, move again.
+- **Unused AP** — [Open — Q7].
+- **Reactions/overwatch** — [Open — Q6].
+
+### 4.3 Action points [Decided: AP per round, derived from agility]
+- Each soldier gets AP at the start of their side's turn.
+- **Formula [Proposed, see issue I-1]:** `AP = 6 + floor(agility / 20)`, which gives 6 to 11 AP for agility 0 to 100. A base value plus a small agility bonus keeps agility from becoming the only stat that matters.
+- Wounds and carrying too much weight lower AP **[Proposed]**.
+
+### 4.4 Actions and AP costs [Proposed — initial values, tune in playtests]
+| Action | AP | Notes |
+|---|---|---|
+| Move 1 tile (orthogonal) | 1 | Rough terrain ×2. Diagonal moves are allowed and cost 1.5 (rounded per path). |
+| Change stance (crouch/stand) | 1 | Crouching improves cover and accuracy. |
+| Shoot (snap) | 3 | |
+| Shoot (aimed) | 5 | +accuracy |
+| Reload | 2 | |
+| Open crate / door | 2 | |
+| Use item (medkit, grenade) | 3–4 | |
+| Overwatch | all remaining (min 3) | if Q6 = yes |
+
+### 4.5 Soldier attributes [Decided: individual attributes; this list is Proposed]
+Range 1 to 100.
+| Attribute | Effect |
+|---|---|
+| **Agility** | AP bonus, chance to dodge, sneaking |
+| **Marksmanship** (precision) | Hit chance with ranged weapons |
+| **Strength** | Carry weight, melee damage, throwing range |
+| **Health** | Hit points |
+| **Perception** | Sight range, spotting hidden enemies |
+| **Willpower** | Resistance to panic and suppression (optional, maybe later) |
+
+Plus **derived values**: HP, carry capacity, sight range.
+
+### 4.6 Combat [Proposed]
+- **Hit chance** = marksmanship-based value + weapon accuracy − distance penalty − target cover − target stance, clamped to 5–95 %. The chance is shown **before** the player confirms the shot.
+- Damage is a range per weapon, reduced by armor.
+- A soldier at 0 HP is **downed** (bleeds out after N turns unless a squad mate stabilises them), not killed at once. This matters a lot while the squad is one soldier.
+- All randomness uses the seeded RNG in the game state (ADR-0003).
+
+### 4.7 Line of sight & fog of war [Proposed]
+- Every soldier has a sight radius. The player sees only what their soldiers see. Tiles that were seen earlier show the terrain but not the units on it.
+- Walls and full cover block line of sight. Half cover does not.
+- The AI follows the same rules: it does not see through fog. This matters for fairness and for multiplayer later.
+
+### 4.8 Victory and defeat in a sector [Proposed]
+- **Win:** all enemies are eliminated or flee.
+- **Lose:** all soldiers are downed or killed, or the player retreats. A soldier can only retreat from a map edge tile.
+
+### 4.9 Enemy AI [Proposed]
+Simple utility-based AI. It scores the options each turn: take cover, shoot, advance, flank, retreat when hurt.
+The AI uses the same `Command`s as the player.
+
+---
+
+## 5. Squad & progression
+
+### 5.1 Squad [Decided: start with one soldier]
+- The player starts with **one** soldier. See issue I-2 for risks.
+- Maximum squad size in one battle: [Open — Q5]. Suggestion: 6.
+
+### 5.2 Growth [Open — Q8]
+Choose between XP and levels, or use-based growth (each successful shot can raise marksmanship).
+
+### 5.3 Death [Open — Q9]
+Permadeath, or downed soldiers recover with an injury?
+
+### 5.4 Equipment [Proposed]
+A small inventory: weapon, armor, 2 to 4 item slots, and a weight limit set by strength.
+Crates contain loot.
+
+---
+
+## 6. Controls & UX [Proposed]
+
+- **Select / act:** tap a soldier to select them. Tap a tile to see the path and AP cost. Tap the same tile again to confirm. Desktop uses the same flow; hover adds a preview.
+- **Camera:** pan by drag, zoom by pinch or wheel. Rotate the view in 90° steps, which shows units that walls hide.
+- **Occlusion:** walls and roofs between the camera and units become see-through or cut away.
+- **UI:** HTML overlay with big touch targets (at least 44 px). Action bar at the bottom. AP shown as pips.
+- **Undo:** a move that revealed nothing new can be undone.
+
+---
+
+## 7. Art direction [Open — Q10]
+Low-poly 3D seen from an orthographic camera, or hand-drawn 2D isometric sprites. This decision depends on ADR-0002.
+
+## 8. Scope plan [Proposed]
+1. **Milestone 0 — Tech spike:** an isometric grid rendered on a phone, tap-to-move with a path preview.
+2. **Milestone 1 — Vertical slice:** one tactical battle. 1 to 2 soldiers against 3 to 4 enemies. Move, shoot, cover, LOS, a basic AI, win and lose.
+3. **Milestone 2 — Strategic layer:** a map with 5 to 8 sectors, conquering them, recruiting one more soldier.
+4. **Milestone 3 — Progression and economy.**
+5. **Later:** multiplayer (hotseat first, then online).
+
+## 9. Decision log
+| Date | Decision | Ref |
+|---|---|---|
+| 2026-12-03 | Initial design draft from the product owner's requirements | — |
