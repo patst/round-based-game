@@ -99,70 +99,66 @@ Can the enemy counterattack sectors the player owns?
 
 ### 4.2 Turn structure [Decided: player side acts, then the computer side acts]
 - **Side-based turns (IGOUGO).** The player moves all their soldiers in any order and can switch between soldiers freely. Then they end the turn, and all NPCs act.
-- A soldier can split their AP: move, shoot, move again.
-- **Unused AP** — [Decided: some AP carry over]. The exact rule is part of the AP model draft in §4.3.
-- **Reactions/overwatch** — [Open — Q6], also part of the AP model draft in §4.3.
+- A soldier can mix moving and acting: move, shoot, move again.
+- Leftover points and reactions: see §4.3.
 
-### 4.3 Action points [Decided: AP per round, derived from agility; some unused AP carry over]
+### 4.3 Movement points and action points [Decided: two separate budgets; Proposed: numbers]
 
-**Status:** the whole AP model below is a **draft for discussion [Proposed]**. The open points are listed as A1–A5 at the end.
+**[Decided]** Each soldier has **two budgets** per turn instead of one AP pool. Moving can no longer buy extra attacks, so agility does not decide everything (issue I-1).
 
-#### 4.3.1 Budget per turn
-- Each soldier gets AP at the start of their side's turn.
-- **Formula:** `AP = 6 + floor(agility / 20)`, which gives 6 to 11 AP for agility 0 to 100. A base value plus a small agility bonus keeps agility from becoming the only stat that matters (issue I-1).
-- **Modifiers:** −1 AP per 25 % of HP lost, −1 or −2 AP when carrying too much weight. A soldier always keeps at least 3 AP, so they can still act.
-
-#### 4.3.2 Spending
-- The player switches between soldiers freely and spends AP in any order. A soldier can split their AP: move, attack, move again.
-- Costs are in the table in §4.4.
-
-#### 4.3.3 Leftover AP — "ready AP"
-AP that a soldier doesn't spend in their own turn become **ready AP**:
-1. **During the enemy turn**, ready AP can be spent on **reactions** (see overwatch below).
-2. **At the start of the next own turn**, the ready AP that are still left carry over, **up to 2**, and are added to the new budget.
-
-So holding back gives flexibility twice: first as a reaction, otherwise as a small bonus in the next turn.
-
-#### 4.3.4 Overwatch (reactions)
-**Overwatch** means a soldier watches an area during the enemy's turn and attacks automatically when an enemy moves into view.
-Without overwatch, the player can only watch the enemy turn; enemies can walk right past a waiting archer.
-- The player gives the **overwatch order** to a soldier who has ready AP left.
-- During the enemy turn, the first enemy that moves inside the soldier's view and range triggers a snap attack, which costs the normal snap attack AP from ready AP.
-- If the soldier still has enough ready AP, they can react again.
-- The AI can use overwatch in the same way.
-
-#### 4.3.5 Example
-Mira has agility 60 → 6 + 3 = **9 AP**.
-- **Turn 1:** she moves 3 tiles (3 AP) and makes a snap bow shot (3 AP). 3 AP are left, and she goes on overwatch.
-- **Enemy turn:** a bandit runs out of cover and Mira shoots (3 ready AP). 0 AP are left.
-- **Turn 2:** she has 9 AP again. If no bandit had shown up, she would have carried 2 of the 3 ready AP over and started with **11 AP**.
-
-#### 4.3.6 Open points in the AP model
-- **A1** — Are small numbers (6–11 AP) right? Small numbers fit pips on a phone screen. Larger numbers (e.g. 20–30, like Jagged Alliance) allow finer costs.
-- **A2** — Is "ready AP" (react first, then carry over up to 2) the right leftover rule? Alternatives: carry over only, or react only.
-- **A3** — Overwatch as an explicit order (draft), or automatic reactions for every soldier with ready AP?
-- **A4** — Should wounds and weight lower AP (draft: yes)?
-- **A5** — Is a cap of 2 carried AP right? Or a share, e.g. half of the leftover?
-
-### 4.4 Actions and AP costs [Proposed — initial values, tune in playtests]
-| Action | AP | Notes |
+| Budget | Pays for | Set by |
 |---|---|---|
-| Move 1 tile (orthogonal) | 1 | Rough terrain ×2. Diagonal moves are allowed and cost 1.5 (rounded per path). |
-| Change stance (crouch/stand) | 1 | Crouching improves cover and accuracy. |
-| Melee attack (adjacent) | 3 | Strength adds damage. |
-| Ranged attack (snap) | 3 | Bow, crossbow, thrown weapon; later firearms. |
-| Ranged attack (aimed) | 5 | +accuracy |
-| Reload | 2 | Crossbows and early firearms cost more AP to reload than bows. |
-| Open crate / door | 2 | |
-| Use item (bomb, potion) | 3–4 | |
-| Treat wound | 3–5 | Adjacent wounded soldier (or self) regains HP. Not possible on downed soldiers (§5.3). AP cost and healing depend on Medicine and on the item: bandage or medic kit (§5.5). |
-| Overwatch | 0 to give the order | Reaction attacks are paid from ready AP (§4.3.4), if Q6 = yes |
+| **Movement points (MP)** | moving, changing stance | agility, lowered by wounds and weight |
+| **Action points (AP)** | attacks, reloading, opening crates and doors, using items, treating wounds | the same for every soldier; traits can change it |
+
+Both are small numbers, shown as two rows of pips on the screen (boots for MP, a hand or blade for AP). **[Decided: small numbers]**
+
+#### 4.3.1 Budget per turn [Proposed]
+- **MP** = `3 + floor(agility / 20)`, which gives 3 to 8 MP for agility 0 to 100.
+  - **[Decided]** Wounds lower MP, **even after bandaging**: −1 MP per 25 % of max HP lost. HP that a medic kit restores counts back.
+  - **[Decided]** Heavy loads lower MP: items have a weight (§5.4). −1 MP above the carry limit, −2 MP above 1.5× the limit.
+  - A soldier who can stand always keeps at least 1 MP.
+- **AP** = **4** for everyone. Wounds and weight do not change AP.
+- **Conversion [Proposed]:** unused AP can become MP (1 AP → 2 MP), so a soldier can still dash. MP can **not** become AP, so agility can never buy extra attacks.
+
+#### 4.3.2 Leftover points [Decided: at least 2 MP carry over; Proposed: the rest]
+- **Leftover MP:** up to **2 MP** carry over to the next turn. **[Decided: at least 2]**
+- **Leftover AP:** stay ready during the enemy turn and pay for **reactions** (e.g. overwatch, §4.3.3). AP still unused when your next turn starts are lost. **[Proposed]** Keeping AP for the next turn would let a soldier save up for a burst of attacks.
+
+#### 4.3.3 Overwatch [Decided: a trait that soldiers can learn]
+**Overwatch** means a soldier watches an area during the enemy's turn and attacks automatically when an enemy moves into view.
+- **[Decided]** Overwatch is a **trait** that a soldier can learn at a level up (§5.2), like other traits.
+- **[Proposed]** A soldier with the trait gives the overwatch order (0 AP). During the enemy turn, the first enemy that moves inside the soldier's view and range triggers a snap attack, paid from leftover AP. If enough AP are left, they can react again.
+- **[Proposed]** Enemies with the trait (e.g. veteran archers) can do the same.
+- See issue I-15: without the trait, nobody can react, especially early in the game.
+
+#### 4.3.4 Example
+Mira: agility 60 → **6 MP**, **4 AP**.
+- **Turn 1:** she moves 4 tiles (4 MP) and makes a snap bow shot (2 AP). She has 2 MP and 2 AP left. She has the overwatch trait and goes on overwatch.
+- **Enemy turn:** a bandit runs out of cover. Mira shoots (2 AP). She is hit by an arrow and loses 30 % of her HP.
+- **Turn 2:** MP = 6 − 1 (wound) + 2 (carried over) = **7 MP**, **4 AP**. She bandages herself (1 AP), which stops the bleeding, but the wound still costs her 1 MP.
+
+### 4.4 Actions and costs [Proposed — initial values, tune in playtests]
+| Action | Cost | Notes |
+|---|---|---|
+| Move 1 tile (orthogonal) | 1 MP | Rough terrain ×2. Diagonal moves are allowed and cost 1.5 MP (rounded per path). |
+| Change stance (crouch/stand) | 1 MP | Crouching improves cover and accuracy. |
+| Melee attack (adjacent) | 2 AP | Strength adds damage. |
+| Ranged attack (snap) | 2 AP | Bow, crossbow, thrown weapon; later firearms. |
+| Ranged attack (aimed) | 3 AP | +accuracy |
+| Reload | 1–2 AP | Bow 0 (part of the attack), crossbow 2, early firearms 2+. |
+| Open crate / door | 1 AP | |
+| Use item (bomb, potion) | 2 AP | |
+| Treat wound: bandage | 1–2 AP | Stops bleeding (§4.6). See §5.5. |
+| Treat wound: medic kit | 2–3 AP | Stops bleeding and restores some HP. See §5.5. |
+| Overwatch | 0 AP to give the order | Needs the trait. Reactions are paid from leftover AP (§4.3.3). |
+| Dash | converts 1 AP → 2 MP | §4.3.1 |
 
 ### 4.5 Soldier attributes [Decided: individual attributes; this list is Proposed]
 Range 1 to 100.
 | Attribute | Effect |
 |---|---|
-| **Agility** | AP bonus, chance to dodge, sneaking |
+| **Agility** | Movement points (§4.3), chance to dodge, sneaking |
 | **Marksmanship** (precision) | Hit chance with ranged weapons (bows, crossbows, throwing, later firearms) |
 | **Strength** | Carry weight, melee damage and hit chance, throwing range, drawing heavy bows |
 | **Health** | Hit points |
@@ -176,6 +172,8 @@ Plus **derived values**: HP, carry capacity, sight range.
 - **Hit chance** = marksmanship-based value + weapon accuracy − distance penalty − target cover − target stance, clamped to 5–95 %. The chance is shown **before** the player confirms the shot.
 - Damage is a range per weapon, reduced by armor.
 - Melee attacks need an adjacent target. Their hit chance uses strength and agility instead of marksmanship. **[Proposed]**
+- **Bleeding [Decided]:** a soldier who is hit and wounded **bleeds**: they lose HP at the start of each of their turns until someone treats the wound. Treating a wound in a fight stops the bleeding but does **not** restore the soldier completely (§5.5).
+  - **[Proposed]** Bleeding costs 1 HP per turn per untreated wound, up to 3 HP per turn. Bleeding can make a soldier downed, but never kills them (§5.3).
 - A soldier at 0 HP is **downed**, not killed (§5.3). A downed soldier cannot act for the rest of the battle. This matters a lot while the squad is one soldier.
 - All randomness uses the seeded RNG in the game state (ADR-0003).
 
@@ -226,26 +224,29 @@ Ideas to look at then **[Proposed]**:
   - not hit: ready again at once;
   - wounded but standing: a short recovery (e.g. 1 turn per 25 % of HP lost);
   - downed: a long recovery, which a medic shortens. Without a medic the soldier recovers only slowly, or only at a healer location.
-- **[Decided]** In a fight, a soldier can **treat a wounded soldier** who is still standing, which gives back HP (AP table §4.4).
+- **[Decided]** In a fight, a soldier can **treat a wounded soldier** who is still standing. Treatment stops the bleeding and, with a medic kit, restores part of the HP, but never all of it (§5.5).
 - **[Proposed]** Recovery time is based on the HP missing at the **end** of the battle, so a medic who heals during the fight also shortens recovery.
 - **[Proposed]** Downed soldiers do not die, even if enemies attack them again (no permadeath, §5.3).
 - **[Proposed]** If the squad loses the battle, its downed soldiers are still rescued; the cost is time, injuries and maybe lost equipment.
 - See issue I-11 for the risk when the whole squad is downed.
 
 ### 5.4 Equipment [Proposed]
-A small inventory: weapon, armor, 2 to 4 item slots, and a weight limit set by strength.
+A small inventory: weapon, armor, 2 to 4 item slots.
+**[Decided]** Every item has a **weight**. Strength sets the carry limit, and a load above the limit costs MP (§4.3.1).
 Crates contain loot.
 
-### 5.5 Medicine and medic supplies [Decided: Medicine is an attribute; Proposed: numbers]
+### 5.5 Medicine and medic supplies [Decided: Medicine is an attribute; treatment stops bleeding; Proposed: numbers]
 - **[Decided]** **Medicine** is an attribute (1 to 100), like agility. Every soldier can treat wounds; Medicine sets how well and how fast.
-- **[Decided]** Which tool is used also matters: a **bandage** is quick but heals little; a **medic kit** heals more but takes longer. How much faster or slower depends on Medicine.
+- **[Decided]** A **bandage** is quick and **only stops the bleeding**. A **medic kit** takes longer, stops the bleeding and restores some HP. How fast both work depends on Medicine.
+- **[Decided]** Treatment in a fight never restores a soldier completely. Full recovery happens after the fight (§5.3).
 - **[Proposed]** First numbers to tune in playtests:
-  | Tool | AP cost | HP healed |
+  | Tool | AP cost | Effect |
   |---|---|---|
-  | Bandage | 3, or 2 with Medicine ≥ 60 | 10 % of max HP × (0.5 + Medicine/100) |
-  | Medic kit | 5, or 4 with Medicine ≥ 60 | 25 % of max HP × (0.5 + Medicine/100) |
-- **[Proposed]** Bandages and kits are used up. A soldier carries a few, and they are refilled between battles in owned sectors. Without a limit, a medic could heal forever, and fights would lose their tension (issue I-13).
-- **[Proposed]** A soldier who treats themself heals 50 % less.
+  | Bandage | 2, or 1 with Medicine ≥ 50 | Stops bleeding. No HP restored. |
+  | Medic kit | 3, or 2 with Medicine ≥ 50 | Stops bleeding. Restores up to `(Medicine / 2) %` of the HP lost, at most 50 % of it. |
+- **[Proposed]** XP and Medicine growth come only from **stopping real bleeding** and from HP actually restored. Bleeding only comes from enemy hits, so treatment can't be grinded (issue I-14).
+- **[Proposed]** Bandages and kits are used up. A soldier carries a few, and they are refilled between battles in owned sectors (issue I-13).
+- **[Proposed]** A soldier who treats themself pays 1 AP more.
 - **[Proposed]** After a battle, the soldier with the highest Medicine shortens the squad's recovery time. Treating a **downed** soldier needs Medicine ≥ 40; otherwise only a healer location helps.
 
 ---
@@ -285,6 +286,11 @@ Prototypes use CC0 fantasy asset packs (glTF). The engine is three.js (ADR-0002)
 | 2026-12-03 | Medicine is an attribute; bandage vs medic kit, speed depends on Medicine | §4.5, §5.5, Q19 |
 | 2026-12-03 | Some unused AP carry over; full AP model drafted for discussion | §4.3 |
 | 2026-12-03 | Growth through XP and level ups; level-up mechanic still open | §5.2, Q8 |
+| 2026-12-03 | Separate movement points (agility) and action points (same for everyone); small numbers | §4.3, A1 |
+| 2026-12-03 | Overwatch is a learnable trait | §4.3.3, A3 |
+| 2026-12-03 | Wounds (even bandaged) and weight lower movement; items have weight | §4.3.1, §5.4, A4 |
+| 2026-12-03 | At least 2 MP carry over | §4.3.2, A5 |
+| 2026-12-03 | Wounded soldiers bleed; treatment in a fight stops bleeding but never restores fully | §4.6, §5.5 |
 | 2026-12-03 | Weapons modernise in steps (steel → early gunpowder → flintlock → rifles) | §1.4, I-10 |
 | 2026-12-03 | Strategic map is turn-based | §3.3, Q1 |
 | 2026-12-03 | 0 HP means downed, then injured (no permadeath) | §5.3, Q9 |
