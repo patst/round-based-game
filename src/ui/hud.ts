@@ -50,6 +50,9 @@ export interface HudView {
   bandageCost: number;
 }
 
+/** How long the attack panel ignores input after it opens (ghost-click guard). */
+const ATTACK_PANEL_ARMING_MS = 400;
+
 const BLOCK_TEXT: Record<NonNullable<AttackPreview['blocked']>, string> = {
   attackerDowned: 'is down',
   sameSide: 'is an ally',
@@ -123,6 +126,7 @@ export class Hud {
   private readonly endTitle: HTMLElement;
   private showNumbers = false;
   private toastTimer: number | undefined;
+  private armingTimer: number | undefined;
   private squadKey = '';
 
   constructor(
@@ -202,6 +206,17 @@ export class Hud {
     );
     this.details.hidden = true;
     this.attackPanel.hidden = true;
+    // Ghost-click guard, second line of defence: drop clicks that still arrive while arming.
+    this.attackPanel.addEventListener(
+      'click',
+      (e) => {
+        if (this.attackPanel.classList.contains('arming')) {
+          e.stopPropagation();
+          e.preventDefault();
+        }
+      },
+      true,
+    );
 
     // ---- bottom bar ----
     const bottom = el('div', 'hud-bottom');
@@ -353,8 +368,19 @@ export class Hud {
   }
 
   private renderAttack(attack: AttackPanelView | null, canAct: boolean): void {
+    const opening = !!attack && this.attackPanel.hidden;
     this.attackPanel.hidden = !attack;
     if (!attack) return;
+    if (opening) {
+      // The tap that opened the panel is followed by a browser "click" at the same spot.
+      // If the panel now lies under the finger, that click must not press one of its buttons.
+      this.attackPanel.classList.add('arming');
+      window.clearTimeout(this.armingTimer);
+      this.armingTimer = window.setTimeout(
+        () => this.attackPanel.classList.remove('arming'),
+        ATTACK_PANEL_ARMING_MS,
+      );
+    }
     const { preview, target } = attack;
     this.attackTitle.textContent = `Attack ${target.name} · ${target.hp}/${target.maxHp} HP`;
     this.snapButton.classList.toggle('active', !attack.aimed);

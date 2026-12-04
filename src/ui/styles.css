@@ -337,6 +337,10 @@ body {
   width: min(420px, 100%);
 }
 
+.hud-attack.arming {
+  pointer-events: none;
+}
+
 .hud-attack[hidden] {
   display: none;
 }
