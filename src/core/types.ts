@@ -91,6 +91,8 @@ export interface Unit {
   downed: boolean;
   /** Auto-duck already used since this unit's own turn started (combat.md C8). */
   autoDuckUsed: boolean;
+  /** Auto-ducked during the last enemy turn: standing up is free this turn (combat.md C8, Q23). */
+  freeStandUp: boolean;
 }
 
 export interface TurnState {

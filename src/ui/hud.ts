@@ -292,7 +292,8 @@ export class Hud {
       this.hpBar.classList.toggle('bleeding', selected.bleeding > 0);
       this.renderPips(this.mpPips, selected.mp, 'mp');
       this.renderPips(this.apPips, selected.ap, 'ap');
-      this.stanceButton.textContent = selected.stance === 'standing' ? 'Duck' : 'Stand';
+      this.stanceButton.textContent =
+        selected.stance === 'standing' ? 'Duck' : selected.freeStandUp ? 'Stand (free)' : 'Stand';
       this.lookButton.textContent = selected.freeFacing ? 'Look (free)' : 'Look';
       this.reloadButton.hidden = weapon.reloadAp === 0;
     } else {

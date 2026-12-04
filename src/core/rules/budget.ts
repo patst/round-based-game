@@ -52,10 +52,12 @@ export function baseActionPoints(): number {
 
 /**
  * GDD §4.3.2: new budgets at the start of the unit's turn. Leftover AP are discarded.
- * Downed units get no budget (GDD §5.3). Auto-duck is available again (combat.md C8).
+ * Downed units get no budget (GDD §5.3). Auto-duck is available again (combat.md C8);
+ * a unit that auto-ducked and is still ducked may stand up for free this turn (Q23).
  */
 export function refreshBudget(unit: Unit): Unit {
-  if (unit.downed) return { ...unit, mp: 0, ap: 0, freeFacing: false, autoDuckUsed: false };
+  if (unit.downed)
+    return { ...unit, mp: 0, ap: 0, freeFacing: false, autoDuckUsed: false, freeStandUp: false };
   const carried = Math.min(unit.mp, BALANCE.movement.maxCarryOverMp);
   return {
     ...unit,
@@ -63,5 +65,6 @@ export function refreshBudget(unit: Unit): Unit {
     ap: baseActionPoints(),
     freeFacing: false,
     autoDuckUsed: false,
+    freeStandUp: unit.autoDuckUsed && unit.stance === 'ducked',
   };
 }

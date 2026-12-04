@@ -170,16 +170,22 @@ function applyFace(state: GameState, command: FaceCommand): CommandResult {
   };
 }
 
-/** GDD §4.4: change stance (standing/ducked) for 1 MP. */
+/** GDD §4.4: change stance (standing/ducked) for 1 MP. Standing up after an auto-duck is free (C8, Q23). */
 function applySetStance(state: GameState, command: SetStanceCommand): CommandResult {
   const found = ownUnit(state, command.side, command.unitId);
   if ('error' in found) return found.error;
   const { unit } = found;
   if (unit.stance === command.stance)
     return reject('noChange', `${unit.name} is already ${unit.stance}.`);
-  const cost = BALANCE.costs.stanceMp;
+  const cost = command.stance === 'standing' && unit.freeStandUp ? 0 : BALANCE.costs.stanceMp;
   if (cost > unit.mp) return reject('notEnoughMp', `${unit.name} has too few movement points.`);
-  const changed: Unit = { ...unit, stance: command.stance, mp: unit.mp - cost, freeFacing: false };
+  const changed: Unit = {
+    ...unit,
+    stance: command.stance,
+    mp: unit.mp - cost,
+    freeFacing: false,
+    freeStandUp: false,
+  };
   return {
     ok: true,
     state: withUnit(state, changed),

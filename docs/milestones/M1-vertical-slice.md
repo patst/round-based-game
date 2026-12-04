@@ -14,7 +14,7 @@
 | Rendering   | Cover crates, fog (tiles out of sight darkened, unseen enemies hidden), health bars with bleeding marker, projectiles, downed units lie down      | `src/render/`                           |
 | HUD         | Squad bar (portraits with HP and bleeding), attack panel (snap/aimed, body part, label + gauge, numbers toggle), Bandage, Reload, end overlay     | `src/ui/`                               |
 | Save format | GameState version 2. Version 1 saves (M0) are discarded with a warning; there is no migration because M0 had no campaign progress to keep         | `src/core/serialization.ts`             |
-| Tests       | 131 unit tests (coverage ~96 % of `core/` and `ai/`), 15 e2e flows × 2 device profiles (desktop, Pixel 7)                                         | `src/**/*.test.ts`, `e2e/`              |
+| Tests       | 134 unit tests (coverage ~96 % of `core/` and `ai/`), 15 e2e flows × 2 device profiles (desktop, Pixel 7)                                         | `src/**/*.test.ts`, `e2e/`              |
 
 ## Rules implemented
 
@@ -38,14 +38,14 @@ References are to `docs/design/game-design.md` (GDD) and `docs/design/combat.md`
 
 - **Cost:** snap attack 2 AP, aimed attack 3 AP (also for melee). Only aimed attacks choose a body part; snap attacks hit a random part (torso 70 %, legs 20 %, head 10 %).
 - **Range:** melee weapons reach adjacent tiles (diagonals too). Ranged weapons have an effective range and a maximum range.
-- **Hit chance, ranged** = 30 + marksmanship / 2 + weapon accuracy + 15 if aimed − 5 per tile beyond effective range − cover (half 20, full 40) − 10 if the target is ducked − target agility / 10 − 5 per wound step of the attacker (each 25 % HP lost) − body part (head 25, legs 10), clamped to 5–95 %.
-- **Hit chance, melee** = 40 + strength / 4 + agility / 4 + weapon accuracy + 15 if aimed − target agility / 10 − attacker wound penalty − body part, clamped to 5–95 %. No range, cover or stance modifiers.
+- **Hit chance, ranged** = 30 + marksmanship / 2 + weapon accuracy + 30 if aimed (Q22) − 5 per tile beyond effective range − cover (half 20, full 40) − 10 if the target is ducked − target agility / 10 − 5 per wound step of the attacker (each 25 % HP lost) − body part (head 25, legs 10), clamped to 5–95 %.
+- **Hit chance, melee** = 40 + strength / 4 + agility / 4 + weapon accuracy + 30 if aimed − target agility / 10 − attacker wound penalty − body part, clamped to 5–95 %. No range, cover or stance modifiers.
 - **Critical chance** = 5 + marksmanship / 20 (melee: strength / 20) + 10 on a head hit + 10 from the flank / + 20 from behind. Flank and behind come from the target's facing: the direction to the attacker is 2 steps (of 8) away from the facing → flank, 3–4 steps → behind.
 - **Damage** = weapon roll (+ (strength − 50) / 10 for melee weapons, never below 0) × body part (head 1.5, torso 1, legs 0.75) × 1.5 on a critical, then reduced by armor % minus armor piercing (never below 0 %), rounded, at least 1.
 - **Weapons:** short bow 8–12, accuracy +5, effective range 6, max 12. Crossbow 12–18, armor piercing 20, accuracy +10, effective range 8, max 14, must be reloaded (2 AP) after each shot. Sword 10–14, accuracy +5. Mace 9–13, armor piercing 25.
 - **Armor:** leather jerkin 15 % on the torso for everyone in the slice; no helmets or greaves yet.
 - **Wounds:** every hit causes 1 bleeding wound, a critical hit 2. At most 3 bleeding wounds count. A leg hit also gives a **leg wound**: −1 MP at once and −1 MP per leg wound from the next turn on (until the end of the battle).
-- **Auto-duck (C8):** a standing target with at least 1 MP left ducks before the hit roll, once per enemy turn. It costs 1 MP. The attack preview already accounts for it. The per-soldier switch to turn auto-duck off comes later.
+- **Auto-duck (C8):** a standing target with at least 1 MP left ducks before the hit roll, once per enemy turn. It costs 1 MP. The attack preview already accounts for it. At the start of its next turn the unit may stand up for free (Q23); the Stand button then says **Stand (free)**, and the AI always uses it. The per-soldier switch to turn auto-duck off comes later.
 - **No grazes (C7):** an attack hits or misses.
 
 ### Bleeding, bandages, downed (GDD §4.6, §5.3, §5.5)
@@ -92,7 +92,7 @@ All **[Proposed]**:
 
 - **Soldiers:** Mira (short bow, agility 60, marksmanship 65) and Bren (crossbow, strength 70, Medicine 55). Each wears a leather jerkin and carries 2 bandages.
 - **Enemies:** Bandit (mace), Bandit archer (short bow), Crossbowman (crossbow); health 30 (30 HP), weaker aim than the soldiers, 1 bandage each. They start out of sight.
-- **Balance check:** in an AI-vs-AI simulation (40 seeds, the soldiers controlled by the same AI and told where the enemies are), the soldiers win 16, lose 16, and 8 battles don't finish in 100 rounds. With Bren on a sword the soldiers won only 7, so he got the crossbow. A human player should do better than the AI. Battles are long (see open-questions I-23).
+- **Balance check:** in an AI-vs-AI simulation (40 seeds, the soldiers controlled by the same AI and told where the enemies are), the soldiers won 16, lost 16, and 8 battles didn't finish in 100 rounds; with Bren on a sword they won only 7, so he got the crossbow. After Q22/Q23 the result is 13 won, 16 lost, 11 unfinished, about 32 rounds on average. A human player should do better than the AI. Battles are long (see open-questions I-23).
 
 ## How to try it
 
@@ -106,14 +106,14 @@ All **[Proposed]**:
 - No overwatch, no items or crates, no medic kits, no auto-duck toggle.
 - AI doesn't flank on purpose, retreat, or coordinate.
 
-## Questions for the product owner
+## Decisions after the first review (2026-12-04)
 
-- Q22: two snap shots beat one aimed shot (open-questions I-22).
-- Q23: auto-duck really costs 2 MP, because standing up again costs 1 MP.
+- Q22: aimed attacks get +30 % instead of +15 %.
+- Q23: a unit that auto-ducked may stand up for free at the start of its next turn.
 
 ## Suggested next steps
 
-1. Playtest the numbers, decide Q22/Q23, then mark the numbers [Decided] in the GDD/combat.md.
+1. Playtest the numbers (especially aimed vs snap, I-22), then mark them [Decided] in the GDD/combat.md.
 2. Interrupt a move when an enemy comes into view.
 3. CC0 low-poly assets and simple animations.
 4. Milestone 2: strategic layer (GDD §8).

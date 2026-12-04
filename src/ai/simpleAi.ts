@@ -71,7 +71,12 @@ export function planTurn(state: GameState, side: SideId = 'enemy'): Command[] {
       run({ type: 'bandage', side, unitId: id, targetId: id });
     }
 
-    // 2. Reload first, so the unit can shoot this turn.
+    // 2. Stand up after an auto-duck while it is free (combat.md C8, Q23): moving ducked costs double.
+    if (start.stance === 'ducked' && start.freeStandUp) {
+      run({ type: 'setStance', side, unitId: id, stance: 'standing' });
+    }
+
+    // Reload first, so the unit can shoot this turn.
     reloadIfNeeded(current, id, run);
 
     // 3. Guard until an enemy is known.

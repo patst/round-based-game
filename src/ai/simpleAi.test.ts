@@ -129,6 +129,28 @@ describe('enemy AI (GDD §4.9, M1)', () => {
     });
   });
 
+  it('stands up for free after an auto-duck (combat.md C8, Q23)', () => {
+    const state = enemyTurn(
+      ['....................'],
+      [
+        makeUnit({ id: 'p', pos: { x: 0, y: 0 } }),
+        makeUnit({
+          id: 'e',
+          side: 'enemy',
+          pos: { x: 19, y: 0 },
+          stance: 'ducked',
+          freeStandUp: true,
+        }),
+      ],
+    );
+    expect(planTurn(state)[0]).toEqual({
+      type: 'setStance',
+      side: 'enemy',
+      unitId: 'e',
+      stance: 'standing',
+    });
+  });
+
   it('reloads an unloaded crossbow before shooting', () => {
     const state = enemyTurn(
       ['........'],

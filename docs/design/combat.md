@@ -21,6 +21,7 @@ Decisions are also listed in the GDD decision log (§9).
 
 - **[Proposed]** `hit % = base from marksmanship + weapon accuracy + aimed bonus − range penalty − cover − target stance − target dodge − own wound penalty`, clamped to 5–95 %.
 - For melee, strength and agility replace marksmanship, and range and cover don't apply. **[Proposed]**
+- **[Decided, Q22]** Aimed attacks get a clearly bigger hit bonus than snap attacks, so aiming competes with two snap shots. **[Proposed]** Aimed bonus +30 %.
 - **Stance [Decided]:** a soldier is either **standing** or **ducked**. Ducked: harder to hit and better cover, but moving costs more (GDD §4.4).
 - **Dodge from agility [Decided]:** at most **−10 % hit chance at agility 100** (linear: agility / 10). Kept small on purpose so agility doesn't become too strong (issue I-1).
 - **Defensive traits [Decided: they exist; Proposed: examples]:** traits learned at level up (GDD §5.2) can make a soldier harder to hit or reduce damage. Examples:
@@ -83,6 +84,7 @@ Decisions are also listed in the GDD decision log (§9).
 
 - **[Decided]** **Auto-duck:** when a soldier who is standing is attacked, they automatically switch to the ducked stance **before** the hit roll, if they have MP left.
   - **[Proposed]** This costs 1 leftover MP, which then can't carry over to the next turn (GDD §4.3.2). It happens once per enemy turn.
+  - **[Decided, Q23]** A soldier who auto-ducked may **stand up for free** at the start of their next turn, so auto-duck costs only that 1 MP. The free stand-up lasts until the soldier changes stance or the turn ends.
   - **[Proposed]** The player can switch auto-duck off per soldier (e.g. to keep the MP).
 - **[Decided]** Enemies in the first sectors don't have the overwatch trait either.
 - Overwatch stays a trait (GDD §4.3.3).

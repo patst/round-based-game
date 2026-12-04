@@ -62,6 +62,7 @@ export function makeUnit(partial: Partial<Unit> & Pick<Unit, 'id'>): Unit {
     bandages: 2,
     downed: false,
     autoDuckUsed: false,
+    freeStandUp: false,
     ...partial,
   };
   return {

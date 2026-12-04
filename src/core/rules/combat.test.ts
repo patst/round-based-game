@@ -74,7 +74,7 @@ describe('hit chance (combat.md C1)', () => {
     expect(snap.hitChance).toBe(60);
     expect(snap.targetWillDuck).toBe(false);
     const aimedHead = previewAttack(state, shooter, target, { aimed: true, bodyPart: 'head' });
-    expect(aimedHead.hitChance).toBe(60 + 15 - 25);
+    expect(aimedHead.hitChance).toBe(60 + 30 - 25); // aimed +30 (Q22), head −25
     expect(aimedHead.apCost).toBe(3);
   });
 

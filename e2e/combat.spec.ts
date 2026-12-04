@@ -125,5 +125,15 @@ test.describe('M1: combat', () => {
     expect(treated.units.p1!.bandages).toBe(hurt.units.p1!.bandages - 1);
     expect(treated.units.p1!.ap).toBe(hurt.units.p1!.ap - 3); // 2 AP + 1 for herself
     await expect(page.getByTestId('unit-bleeding')).toBeHidden();
+
+    // She auto-ducked when she was shot, so standing up is free this turn (combat.md C8, Q23).
+    expect(treated.units.p1!.stance).toBe('ducked');
+    await expect(page.getByTestId('stance')).toHaveText('Stand (free)');
+    await page.getByTestId('stance').click();
+    await waitIdle(page);
+    const standing = await getState(page);
+    expect(standing.units.p1!.stance).toBe('standing');
+    expect(standing.units.p1!.mp).toBe(treated.units.p1!.mp);
+    await expect(page.getByTestId('stance')).toHaveText('Duck');
   });
 });

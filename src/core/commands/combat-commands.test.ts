@@ -251,6 +251,56 @@ describe('attack command (combat.md)', () => {
   });
 });
 
+describe('free stand-up after auto-duck (combat.md C8, Q23)', () => {
+  it('a unit that auto-ducked may stand up for free on its next turn, once', () => {
+    const state = duel({ target: { mp: 2 } });
+    const shot = applyCommand(state, {
+      type: 'attack',
+      side: 'player',
+      unitId: 'a',
+      targetId: 't',
+      aimed: false,
+    });
+    if (!shot.ok) throw new Error(shot.message);
+    const enemyTurn = applyCommand(shot.state, { type: 'endTurn', side: 'player' });
+    if (!enemyTurn.ok) throw new Error(enemyTurn.message);
+    const t = enemyTurn.state.units.t!;
+    expect(t).toMatchObject({ stance: 'ducked', freeStandUp: true, autoDuckUsed: false });
+
+    const stand = applyCommand(enemyTurn.state, {
+      type: 'setStance',
+      side: 'enemy',
+      unitId: 't',
+      stance: 'standing',
+    });
+    if (!stand.ok) throw new Error(stand.message);
+    expect(stand.state.units.t).toMatchObject({ stance: 'standing', mp: t.mp, freeStandUp: false });
+    expect(stand.events).toContainEqual({
+      type: 'stanceChanged',
+      unitId: 't',
+      stance: 'standing',
+      cost: 0,
+    });
+
+    // Ducking and standing again costs the normal 1 MP each.
+    const duck = applyCommands(stand.state, [
+      { type: 'setStance', side: 'enemy', unitId: 't', stance: 'ducked' },
+      { type: 'setStance', side: 'enemy', unitId: 't', stance: 'standing' },
+    ]);
+    expect(duck.ok && duck.state.units.t!.mp).toBe(t.mp - 2);
+  });
+
+  it('a unit that ducked on purpose pays 1 MP to stand up', () => {
+    const state = duel({ attacker: { stance: 'ducked' } });
+    const r = applyCommands(state, [
+      { type: 'endTurn', side: 'player' },
+      { type: 'endTurn', side: 'enemy' },
+    ]);
+    if (!r.ok) throw new Error(r.message);
+    expect(r.state.units.a!.freeStandUp).toBe(false);
+  });
+});
+
 describe('reload (GDD §4.4)', () => {
   it('a crossbow must reload (2 AP) after a shot', () => {
     const state = duel({ attacker: { weapon: 'crossbow' } });

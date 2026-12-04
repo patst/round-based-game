@@ -58,7 +58,8 @@ export const BALANCE = {
   attack: {
     snapAp: 2,
     aimedAp: 3,
-    aimedBonus: 15,
+    /** C1, Q22: aimed attacks get a clearly bigger bonus than snap attacks. */
+    aimedBonus: 30,
     rangedBase: 30,
     marksmanshipFactor: 0.5,
     meleeBase: 40,

@@ -204,6 +204,7 @@ export function createUnit(spec: UnitSpec): Unit {
       spec.side === 'player' ? BALANCE.wounds.soldierBandages : BALANCE.wounds.enemyBandages,
     downed: false,
     autoDuckUsed: false,
+    freeStandUp: false,
   };
   return { ...unit, mp: baseMovementPoints(unit), ap: baseActionPoints() };
 }
