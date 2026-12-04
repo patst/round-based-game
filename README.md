@@ -3,7 +3,7 @@
 A turn-based, isometric squad-tactics game for the browser (mobile and desktop).
 Conquer the sectors of a map, one tactical battle at a time, with a squad that grows from a single soldier.
 
-**Status:** Milestone 0 (tech spike) — an isometric map with tap-to-move, camera controls and a simple enemy that walks towards you. See [docs/milestones/M0-tech-spike.md](docs/milestones/M0-tech-spike.md).
+**Status:** Milestone 1 (vertical slice) — one complete battle: 2 soldiers against 3 bandits with line of sight, fog of war, cover, ranged and melee attacks, bleeding and bandages, an enemy AI, victory and defeat. See [docs/milestones/M1-vertical-slice.md](docs/milestones/M1-vertical-slice.md) (and [M0](docs/milestones/M0-tech-spike.md)).
 
 ## Play it
 
@@ -18,7 +18,9 @@ npm run dev
 
 Open the printed URL. On a phone in the same Wi-Fi, use the "Network" URL.
 
-**Controls:** tap a soldier to select · tap a tile to preview the path · tap it again to move · drag to pan · pinch/wheel to zoom · ⟲ ⟳ (or Q/E) to rotate · **Look** to choose the look direction · **Duck/Stand** · **End turn** (Enter).
+**Controls:** tap a soldier (or their portrait) to select · tap a tile to preview the path · tap it again to move · tap a visible enemy to open the attack panel (Snap/Aimed, body part, **123** for exact numbers) · tap it again or press **Attack** · **Bandage**, **Reload** · drag to pan · pinch/wheel to zoom · ⟲ ⟳ (or Q/E) to rotate · **Look** to choose the look direction · **Duck/Stand** · **End turn** (Enter).
+
+Open `?scenario=duel` for a quick 1-vs-1.
 
 ## Develop
 

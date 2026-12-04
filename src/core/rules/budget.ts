@@ -26,16 +26,22 @@ export function loadPenalty(unit: Pick<Unit, 'load' | 'attributes'>): number {
   return 0;
 }
 
+/** combat.md C3 / M1: −1 MP per leg wound. */
+export function legWoundPenalty(unit: Pick<Unit, 'legWounds'>): number {
+  return (unit.legWounds ?? 0) * BALANCE.wounds.legWoundMp;
+}
+
 /** GDD §4.3.1: the MP budget for a new turn, before carry-over. */
 export function baseMovementPoints(
-  unit: Pick<Unit, 'attributes' | 'hp' | 'maxHp' | 'load'>,
+  unit: Pick<Unit, 'attributes' | 'hp' | 'maxHp' | 'load'> & Partial<Pick<Unit, 'legWounds'>>,
 ): number {
   const { baseMp, agilityDivisor, minMp } = BALANCE.movement;
   const raw =
     baseMp +
     Math.floor(unit.attributes.agility / agilityDivisor) -
     woundPenalty(unit) -
-    loadPenalty(unit);
+    loadPenalty(unit) -
+    legWoundPenalty({ legWounds: unit.legWounds ?? 0 });
   return Math.max(minMp, raw);
 }
 
@@ -44,13 +50,18 @@ export function baseActionPoints(): number {
   return BALANCE.actions.baseAp;
 }
 
-/** GDD §4.3.2: new budgets at the start of the unit's turn. Leftover AP are discarded. */
+/**
+ * GDD §4.3.2: new budgets at the start of the unit's turn. Leftover AP are discarded.
+ * Downed units get no budget (GDD §5.3). Auto-duck is available again (combat.md C8).
+ */
 export function refreshBudget(unit: Unit): Unit {
+  if (unit.downed) return { ...unit, mp: 0, ap: 0, freeFacing: false, autoDuckUsed: false };
   const carried = Math.min(unit.mp, BALANCE.movement.maxCarryOverMp);
   return {
     ...unit,
     mp: baseMovementPoints(unit) + carried,
     ap: baseActionPoints(),
     freeFacing: false,
+    autoDuckUsed: false,
   };
 }

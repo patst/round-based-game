@@ -16,10 +16,11 @@ Vite prints a local URL (default http://localhost:5173/) and a network URL. Open
 
 URL options:
 
-| Option      | Effect                                                   |
-| ----------- | -------------------------------------------------------- |
-| `?seed=123` | Start a new game with a fixed map (ignores the autosave) |
-| `?fresh`    | Delete the autosave and start a new game                 |
+| Option           | Effect                                                                                             |
+| ---------------- | -------------------------------------------------------------------------------------------------- |
+| `?seed=123`      | Start a new game with a fixed map (ignores the autosave)                                           |
+| `?scenario=duel` | Start a scenario: `skirmish` (default) or `duel` (1 vs 1, for quick checks); combine with `?seed=` |
+| `?fresh`         | Delete the autosave and start a new game                                                           |
 
 ## Start the game (from a release, no source needed)
 
@@ -92,9 +93,10 @@ The build in `dist/` is a static site with relative paths, so it works from any 
 
 ## Troubleshooting
 
-| Problem                                 | Fix                                                           |
-| --------------------------------------- | ------------------------------------------------------------- |
-| Black screen, console says WebGL failed | Enable hardware acceleration; very old phones may lack WebGL  |
-| The game continues an old game          | It autosaves each player turn; press **New** or open `?fresh` |
-| E2E: "Executable doesn't exist"         | `npx playwright install chromium` or set `PW_CHROMIUM_PATH`   |
-| E2E: port 4173 in use                   | Stop the other preview server or run with `E2E_PORT=4180`     |
+| Problem                                 | Fix                                                                           |
+| --------------------------------------- | ----------------------------------------------------------------------------- |
+| Black screen, console says WebGL failed | Enable hardware acceleration; very old phones may lack WebGL                  |
+| The game continues an old game          | It autosaves each player turn; press **New** or open `?fresh`                 |
+| An old save is gone after an update     | Saves from an older save format version are discarded (M1 changed the format) |
+| E2E: "Executable doesn't exist"         | `npx playwright install chromium` or set `PW_CHROMIUM_PATH`                   |
+| E2E: port 4173 in use                   | Stop the other preview server or run with `E2E_PORT=4180`                     |

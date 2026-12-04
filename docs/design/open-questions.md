@@ -133,11 +133,32 @@ Selling supplies for real money makes the game pay-to-win: supplies buy weapons 
 With no counterattacks, no loss and no turn limit, the strategic layer is mostly a free choice of the next fight. Wages are the only pressure. That is fine for a relaxed hobby game, but the map may feel static.
 **Suggestion:** enemy garrisons get slowly stronger (GDD §3.5), and counterattacks come back as an option in a later milestone.
 
+### I-22 — Two snap shots beat one aimed shot _(found in M1)_
+
+With 4 AP, a bow can fire two snap shots (2 AP each) or one aimed shot (3 AP, +15 %). Two snaps at 55 % give about 1.1 expected hits; one aimed shot gives 0.7. Aiming is only worth it for a head or leg shot, so the decision is less interesting than intended (pillar 1).
+**Suggestion:** see Q22.
+
+### I-23 — Guarding enemies make battles slow _(found in M1)_
+
+Enemies hold their position until they see a soldier (fair fog, GDD §4.7). Together with low hit chances against cover, an AI-vs-AI simulation of the skirmish takes about 25 rounds, which is longer than the 10–20 minutes of pillar 3.
+**Suggestion:** enemies hear attacks nearby and share alerts; some enemies patrol. Tune hit chances after the first playtest.
+
+### I-24 — Hidden enemies block movement _(found in M1)_
+
+A move through a tile with an enemy the player can't see is rejected, which reveals that something is there.
+**Suggestion:** a move stops when an enemy comes into view (an "interrupt"), as in most tactics games. Planned after M1.
+
 ---
 
 ## Open questions
 
-_No open questions right now. Every gameplay rule marked [Proposed] in the GDD still waits for a final check in playtests._
+### Q22 — How should aimed shots compare with two snap shots? _(I-22)_
+
+Options: (a) every weapon fires at most once per turn, so aiming is the normal choice; (b) aimed shots get a bigger bonus (+25 %) or a higher crit chance; (c) snap shots cost more (e.g. 3 AP for crossbows, 2 for bows) and the second shot gets −15 %. **Recommendation:** (c) the second shot in a turn gets −15 %, which keeps bows fast but makes aiming competitive.
+
+### Q23 — Should auto-duck cost more than 1 MP? _(combat.md C8)_
+
+Auto-duck costs 1 leftover MP. But the soldier then starts their turn ducked, and standing up costs another 1 MP, so the real cost is 2 MP. Options: (a) keep it, as a real cost of being shot at; (b) soldiers who auto-ducked may stand up for free at the start of their turn. **Recommendation:** (b), so auto-duck stays a small, predictable cost.
 
 ---
 

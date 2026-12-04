@@ -8,10 +8,10 @@ import type { Attributes, GameState, MapData, Tile, TileKind, Unit } from '../sr
 
 /**
  * Builds a map from rows of characters:
- *   '.' grass, ',' rough, '#' wall
+ *   '.' grass, ',' rough, 'c' cover (crate), '#' wall
  */
 export function makeMap(rows: string[]): MapData {
-  const kinds: Record<string, TileKind> = { '.': 'grass', ',': 'rough', '#': 'wall' };
+  const kinds: Record<string, TileKind> = { '.': 'grass', ',': 'rough', c: 'cover', '#': 'wall' };
   const height = rows.length;
   const width = rows[0]!.length;
   const tiles: Tile[] = [];
@@ -54,6 +54,14 @@ export function makeUnit(partial: Partial<Unit> & Pick<Unit, 'id'>): Unit {
     ap: 0,
     load: 0,
     freeFacing: false,
+    weapon: 'shortBow',
+    loaded: true,
+    armor: { head: 0, torso: 0, legs: 0 },
+    bleeding: 0,
+    legWounds: 0,
+    bandages: 2,
+    downed: false,
+    autoDuckUsed: false,
     ...partial,
   };
   return {
@@ -71,13 +79,14 @@ export function makeState(
   const record: Record<string, Unit> = {};
   for (const u of units) record[u.id] = u;
   return {
-    version: 1,
+    version: 2,
     map,
     units: record,
     unitOrder: units.map((u) => u.id),
     turn: { number: 1, side: 'player' },
     rng: { seed: 1, state: 1 },
     status: 'playing',
+    intel: { player: {}, enemy: {} },
     ...partial,
   };
 }

@@ -1,0 +1,129 @@
+import { expect, test, type Page } from '@playwright/test';
+import { planTurn } from '../src/ai/simpleAi';
+import { applyCommands, createDuel } from '../src/core';
+import { collectPageErrors, getState, startGame, tapTile, waitIdle } from './helpers';
+
+/**
+ * M1 combat flows on the `duel` scenario (Mira vs a wounded deserter, visible from the start).
+ * Rule details are unit-tested in src/core; these tests check the UI flow.
+ */
+
+async function openAttackPanel(page: Page, testInfo: Parameters<typeof tapTile>[1]) {
+  const state = await getState(page);
+  await tapTile(page, testInfo, state.units.e1!.pos);
+  await expect(page.getByTestId('attack-panel')).toBeVisible();
+}
+
+/** First seed where the deserter's first turn makes Mira bleed (computed with the real rules). */
+function seedWhereMiraBleeds(): number {
+  for (let seed = 1; seed < 200; seed++) {
+    const start = applyCommands(createDuel(seed), [{ type: 'endTurn', side: 'player' }]);
+    if (!start.ok) continue;
+    const after = applyCommands(start.state, planTurn(start.state, 'enemy'));
+    if (after.ok && after.state.units.p1!.bleeding > 0 && after.state.status === 'playing')
+      return seed;
+  }
+  throw new Error('no seed found');
+}
+
+test.describe('M1: combat', () => {
+  test('tapping an enemy opens the attack preview with labels and a gauge (C9)', async ({
+    page,
+  }, testInfo) => {
+    const errors = collectPageErrors(page);
+    await startGame(page, 1, 'duel');
+    await openAttackPanel(page, testInfo);
+
+    await expect(page.getByTestId('attack-title')).toContainText('Deserter');
+    await expect(page.getByTestId('hit-label')).toHaveText(
+      /^Hit: (almost certain|likely|uncertain|unlikely|very unlikely)$/,
+    );
+    await expect(page.getByTestId('damage-label')).toContainText('may down the target');
+    await expect(page.getByTestId('attack-details')).toBeHidden();
+
+    // Snap attacks hit a random body part; aiming enables the body-part buttons.
+    await expect(page.getByTestId('part-head')).toBeDisabled();
+    await page.getByTestId('attack-aimed').click();
+    await expect(page.getByTestId('part-head')).toBeEnabled();
+    await page.getByTestId('part-head').click();
+    await expect(page.getByTestId('crit-icon')).toBeVisible();
+
+    // Exact numbers only on request.
+    await page.getByTestId('attack-numbers').click();
+    await expect(page.getByTestId('attack-details')).toContainText('Hit ');
+
+    await page.getByTestId('attack-cancel').click();
+    await expect(page.getByTestId('attack-panel')).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
+  test('attacking spends AP; tapping the enemy again also attacks', async ({ page }, testInfo) => {
+    await startGame(page, 1, 'duel');
+    await openAttackPanel(page, testInfo);
+    await page.getByTestId('attack-confirm').click();
+    await waitIdle(page);
+    const after = await getState(page);
+    expect(after.units.p1!.ap).toBe(2);
+    if (after.status === 'playing') {
+      await expect(page.getByTestId('ap-pips')).toHaveAttribute('data-value', '2');
+      // The panel stays open for a second shot; tapping the enemy again confirms it.
+      await expect(page.getByTestId('attack-panel')).toBeVisible();
+      await tapTile(page, testInfo, after.units.e1!.pos);
+      await waitIdle(page);
+      expect((await getState(page)).units.p1!.ap).toBe(0);
+    }
+  });
+
+  test('the duel can be won and shows the victory overlay (GDD §4.8)', async ({
+    page,
+  }, testInfo) => {
+    await startGame(page, 1, 'duel');
+    for (let round = 0; round < 15; round++) {
+      const state = await getState(page);
+      if (state.status !== 'playing') break;
+      if (state.units.p1!.ap >= 2) {
+        // The panel stays open after an attack while another shot is possible.
+        if (!(await page.getByTestId('attack-panel').isVisible())) {
+          await openAttackPanel(page, testInfo);
+        }
+        await page.getByTestId('attack-confirm').click();
+      } else {
+        await page.getByTestId('end-turn').click();
+      }
+      await waitIdle(page);
+    }
+    await expect(page.getByTestId('end-overlay')).toBeVisible();
+    await expect(page.getByTestId('end-overlay')).toHaveAttribute('data-status', 'won');
+    await expect(page.getByTestId('end-title')).toContainText('Victory');
+    expect((await getState(page)).units.e1!.downed).toBe(true);
+
+    await page.getByTestId('end-new-game').click();
+    await expect(page.getByTestId('end-overlay')).toBeHidden();
+    await expect(page.getByTestId('turn-label')).toHaveText('Round 1 · Your turn');
+  });
+
+  test('a bleeding soldier can bandage herself (GDD §5.5)', async ({ page }) => {
+    await startGame(page, seedWhereMiraBleeds(), 'duel');
+    await expect(page.getByTestId('bandage')).toBeDisabled();
+    await page.getByTestId('end-turn').click();
+    await expect(page.getByTestId('turn-label')).toHaveText('Round 2 · Your turn', {
+      timeout: 15_000,
+    });
+    await waitIdle(page);
+    const hurt = await getState(page);
+    expect(hurt.units.p1!.bleeding).toBeGreaterThan(0);
+    await expect(page.getByTestId('squad-p1')).toHaveAttribute(
+      'data-bleeding',
+      String(hurt.units.p1!.bleeding),
+    );
+    await expect(page.getByTestId('unit-bleeding')).toBeVisible();
+
+    await page.getByTestId('bandage').click();
+    await waitIdle(page);
+    const treated = await getState(page);
+    expect(treated.units.p1!.bleeding).toBe(0);
+    expect(treated.units.p1!.bandages).toBe(hurt.units.p1!.bandages - 1);
+    expect(treated.units.p1!.ap).toBe(hurt.units.p1!.ap - 3); // 2 AP + 1 for herself
+    await expect(page.getByTestId('unit-bleeding')).toBeHidden();
+  });
+});

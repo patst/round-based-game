@@ -193,9 +193,6 @@ body {
 }
 
 .hud-preview {
-  align-self: center;
-  margin-top: auto;
-  margin-bottom: 8px;
   font-weight: 600;
 }
 
@@ -220,4 +217,282 @@ body {
 
 .hud-toast.visible {
   opacity: 1;
+}
+
+/* ---- M1: squad bar, attack panel, combat text, end overlay ---- */
+
+.hud-top-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.hud-squad {
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+  flex-wrap: wrap;
+}
+
+.hud-portrait {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 2px 6px;
+  padding: 4px 10px;
+  text-align: left;
+  font-size: 14px;
+}
+
+.hud-portrait.active {
+  outline: 2px solid var(--accent);
+}
+
+.hud-portrait.downed {
+  opacity: 0.55;
+}
+
+.hud-portrait-name {
+  font-weight: 600;
+}
+
+.hud-portrait-hp {
+  grid-column: 1;
+  width: 72px;
+  height: 6px;
+  border-radius: 3px;
+  background: #3a2a2a;
+  overflow: hidden;
+}
+
+.hud-portrait-hp-fill {
+  display: block;
+  height: 100%;
+  background: var(--hp);
+}
+
+.hud-portrait-bleed {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  font-size: 13px;
+}
+
+.hud-middle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  min-height: 0;
+}
+
+.hud-unit-name-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hud-unit-weapon {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.hud-bleeding {
+  color: #ff6b6b;
+  font-weight: 600;
+}
+
+.hud-bleeding[hidden] {
+  display: none;
+}
+
+/* Bleeding is shown on the health bar (GDD §4.6). */
+.hud-hp.bleeding .hud-hp-fill {
+  background: repeating-linear-gradient(-45deg, var(--hp) 0 6px, var(--danger) 6px 9px);
+}
+
+.hud-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.hud-button[hidden] {
+  display: none;
+}
+
+.hud-button.danger {
+  background: #b8382e;
+}
+
+.hud-attack {
+  pointer-events: auto;
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+  width: min(420px, 100%);
+}
+
+.hud-attack[hidden] {
+  display: none;
+}
+
+.hud-attack-title {
+  font-weight: 600;
+}
+
+.hud-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hud-row .hud-button {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.hud-row .hud-button.primary {
+  background: #b8382e;
+}
+
+.hud-chance {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-hit-label {
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* Visual gauge for the hit chance (combat.md C9, I-17). */
+.hud-gauge {
+  flex: 1;
+  height: 12px;
+  border-radius: 6px;
+  background: #2a2f3a;
+  overflow: hidden;
+}
+
+.hud-gauge-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #d8483d, #e0b43a 50%, #4cc46a);
+  background-size: 420px 100%;
+}
+
+.hud-crit {
+  color: var(--accent);
+  font-size: 18px;
+}
+
+.hud-crit[hidden] {
+  display: none;
+}
+
+.hud-damage,
+.hud-details {
+  font-size: 14px;
+}
+
+.hud-details {
+  color: var(--muted);
+}
+
+.hud-details[hidden],
+.hud-blocked[hidden] {
+  display: none;
+}
+
+.hud-blocked {
+  color: #ffb3ab;
+  font-weight: 600;
+}
+
+.hud-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.hud-float {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-weight: 700;
+  font-size: 18px;
+  text-shadow: 0 1px 3px #000;
+  animation: float-up 1.3s ease-out forwards;
+  white-space: nowrap;
+}
+
+.hud-float.damage {
+  color: #ff8a80;
+}
+
+.hud-float.crit {
+  color: var(--accent);
+  font-size: 22px;
+}
+
+.hud-float.miss {
+  color: #cfd6e2;
+}
+
+.hud-float.info {
+  color: #9fd3ff;
+  font-size: 15px;
+}
+
+@keyframes float-up {
+  from {
+    opacity: 1;
+    margin-top: 0;
+  }
+  to {
+    opacity: 0;
+    margin-top: -48px;
+  }
+}
+
+.hud-end {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 12, 18, 0.55);
+  pointer-events: auto;
+}
+
+.hud-end[hidden] {
+  display: none;
+}
+
+.hud-end-box {
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 20px 24px;
+  display: grid;
+  gap: 14px;
+  text-align: center;
+  max-width: 90vw;
+}
+
+.hud-end-title {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.hud-end[data-status='won'] .hud-end-title {
+  color: var(--accent);
+}
+
+.hud-end[data-status='lost'] .hud-end-title {
+  color: #ffb3ab;
 }

@@ -9,5 +9,7 @@ export * from './grid';
 export * from './commands';
 export * from './rules/budget';
 export * from './rules/pathfinding';
+export * from './rules/visibility';
+export * from './rules/combat';
 export * from './scenario';
 export * from './serialization';

@@ -1,67 +1,176 @@
 import { describe, expect, it } from 'vitest';
-import { applyCommands, chebyshev, createSkirmish, type GameState } from '../core';
+import {
+  applyCommands,
+  coverAgainst,
+  createSkirmish,
+  updateIntel,
+  type Command,
+  type GameState,
+  type Unit,
+} from '../core';
 import { planTurn } from './simpleAi';
 import { makeMap, makeState, makeUnit } from '../../tests/helpers';
 
-function enemyTurnState(): GameState {
-  const player = makeUnit({ id: 'p1', pos: { x: 0, y: 0 } });
-  const enemy = makeUnit({ id: 'e1', side: 'enemy', pos: { x: 9, y: 0 }, mp: 5 });
-  return makeState(makeMap(['..........']), [player, enemy], {
-    turn: { number: 1, side: 'enemy' },
-  });
+/** Enemy-turn state with intel computed like after a real command. */
+function enemyTurn(rows: string[], units: Unit[], partial: Partial<GameState> = {}): GameState {
+  const state = makeState(makeMap(rows), units, { turn: { number: 1, side: 'enemy' }, ...partial });
+  return { ...state, intel: partial.intel ?? updateIntel(state) };
 }
 
-describe('simple enemy AI (M0)', () => {
-  it('moves towards the nearest player unit and ends its turn', () => {
-    const state = enemyTurnState();
+function play(state: GameState): GameState {
+  const r = applyCommands(state, planTurn(state, state.turn.side));
+  if (!r.ok) throw new Error(r.message);
+  return r.state;
+}
+
+const types = (commands: Command[]) => commands.map((c) => c.type);
+
+describe('enemy AI (GDD §4.9, M1)', () => {
+  it('guards when it knows no enemy (fair: no peeking through fog)', () => {
+    const state = enemyTurn(
+      ['....................'],
+      [
+        makeUnit({ id: 'p', pos: { x: 0, y: 0 } }),
+        makeUnit({ id: 'e', side: 'enemy', pos: { x: 19, y: 0 } }), // 19 tiles: out of sight
+      ],
+    );
+    expect(planTurn(state)).toEqual([{ type: 'endTurn', side: 'enemy' }]);
+  });
+
+  it('walks towards the last known position of a hidden enemy', () => {
+    const state = enemyTurn(
+      ['....................'],
+      [
+        makeUnit({ id: 'p', pos: { x: 0, y: 0 } }),
+        makeUnit({ id: 'e', side: 'enemy', pos: { x: 19, y: 0 }, weapon: 'sword' }),
+      ],
+      { intel: { player: {}, enemy: { p: { x: 3, y: 0 } } } },
+    );
+    const after = play(state);
+    expect(after.units.e!.pos.x).toBeLessThan(19);
+  });
+
+  it('shoots a visible enemy in range: two snap shots with a bow', () => {
+    const state = enemyTurn(
+      ['........'],
+      [
+        makeUnit({ id: 'p', pos: { x: 0, y: 0 }, mp: 0 }),
+        makeUnit({ id: 'e', side: 'enemy', pos: { x: 5, y: 0 } }),
+      ],
+    );
     const commands = planTurn(state);
+    expect(types(commands).filter((t) => t === 'attack')).toHaveLength(2);
     expect(commands.at(-1)).toEqual({ type: 'endTurn', side: 'enemy' });
-    const result = applyCommands(state, commands);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.state.units.e1!.pos).toEqual({ x: 4, y: 0 });
-    expect(result.state.turn.side).toBe('player');
   });
 
-  it('only issues valid commands', () => {
-    for (const seed of [1, 2, 3, 4, 5]) {
-      const start = createSkirmish(seed);
-      const afterPlayer = applyCommands(start, [{ type: 'endTurn', side: 'player' }]);
-      expect(afterPlayer.ok).toBe(true);
-      if (!afterPlayer.ok) return;
-      expect(applyCommands(afterPlayer.state, planTurn(afterPlayer.state)).ok).toBe(true);
-    }
+  it('melee units close in and strike', () => {
+    const state = enemyTurn(
+      ['........'],
+      [
+        makeUnit({ id: 'p', pos: { x: 0, y: 0 }, mp: 0 }),
+        makeUnit({ id: 'e', side: 'enemy', pos: { x: 4, y: 0 }, weapon: 'sword', mp: 6 }),
+      ],
+    );
+    const commands = planTurn(state);
+    expect(types(commands)).toContain('move');
+    expect(types(commands)).toContain('attack');
+    const after = applyCommands(state, commands);
+    expect(after.ok && after.state.units.e!.pos).toEqual({ x: 1, y: 0 });
   });
 
-  it('stops next to its target and does not move when already adjacent', () => {
-    const player = makeUnit({ id: 'p1', pos: { x: 0, y: 0 } });
-    const enemy = makeUnit({ id: 'e1', side: 'enemy', pos: { x: 3, y: 0 }, mp: 10 });
-    const state = makeState(makeMap(['......']), [player, enemy], {
-      turn: { number: 1, side: 'enemy' },
+  it('prefers a tile with cover from which it can still shoot', () => {
+    const state = enemyTurn(
+      [
+        '..........', //
+        '......c...',
+        '..........',
+      ],
+      [
+        makeUnit({ id: 'p', pos: { x: 2, y: 1 }, mp: 0 }),
+        makeUnit({ id: 'e', side: 'enemy', pos: { x: 8, y: 0 }, mp: 3 }),
+      ],
+    );
+    const commands = planTurn(state);
+    expect(types(commands)).toContain('attack');
+    const after = applyCommands(state, commands);
+    if (!after.ok) throw new Error(after.message);
+    expect(coverAgainst(after.state.map, after.state.units.e!.pos, { x: 2, y: 1 })).toBe('half');
+  });
+
+  it('moves to where the target has no cover', () => {
+    const state = enemyTurn(
+      [
+        '..........', //
+        '......c...',
+        '..........',
+      ],
+      [
+        makeUnit({ id: 'p', pos: { x: 6, y: 0 }, mp: 0 }),
+        makeUnit({ id: 'e', side: 'enemy', pos: { x: 8, y: 2 }, mp: 3 }),
+      ],
+    );
+    const after = play(state);
+    expect(coverAgainst(after.map, { x: 6, y: 0 }, after.units.e!.pos)).toBe('none');
+  });
+
+  it('bandages itself when it bleeds badly', () => {
+    const state = enemyTurn(
+      ['....................'],
+      [
+        makeUnit({ id: 'p', pos: { x: 0, y: 0 } }),
+        makeUnit({ id: 'e', side: 'enemy', pos: { x: 19, y: 0 }, bleeding: 2, hp: 30 }),
+      ],
+    );
+    expect(planTurn(state)[0]).toEqual({
+      type: 'bandage',
+      side: 'enemy',
+      unitId: 'e',
+      targetId: 'e',
     });
-    const first = applyCommands(state, planTurn(state));
-    expect(first.ok && first.state.units.e1!.pos).toEqual({ x: 1, y: 0 });
-    if (!first.ok) return;
-    const again = { ...first.state, turn: { number: 1, side: 'enemy' as const } };
-    expect(planTurn(again)).toEqual([{ type: 'endTurn', side: 'enemy' }]);
+  });
+
+  it('reloads an unloaded crossbow before shooting', () => {
+    const state = enemyTurn(
+      ['........'],
+      [
+        makeUnit({ id: 'p', pos: { x: 0, y: 0 }, mp: 0 }),
+        makeUnit({
+          id: 'e',
+          side: 'enemy',
+          pos: { x: 5, y: 0 },
+          weapon: 'crossbow',
+          loaded: false,
+        }),
+      ],
+    );
+    const t = types(planTurn(state));
+    expect(t.indexOf('reload')).toBeGreaterThanOrEqual(0);
+    expect(t.indexOf('reload')).toBeLessThan(t.indexOf('attack'));
   });
 
   it('is deterministic', () => {
-    const state = enemyTurnState();
+    const state = enemyTurn(
+      ['........'],
+      [
+        makeUnit({ id: 'p', pos: { x: 0, y: 0 } }),
+        makeUnit({ id: 'e', side: 'enemy', pos: { x: 5, y: 0 } }),
+      ],
+    );
     expect(planTurn(state)).toEqual(planTurn(state));
   });
 
-  it('gets closer over several rounds in a generated skirmish', () => {
-    let state = createSkirmish(2024);
-    const distance = (s: GameState) => chebyshev(s.units.e1!.pos, s.units.p1!.pos);
-    const start = distance(state);
-    for (let round = 0; round < 3; round++) {
-      const r1 = applyCommands(state, [{ type: 'endTurn', side: 'player' }]);
-      if (!r1.ok) throw new Error(r1.message);
-      const r2 = applyCommands(r1.state, planTurn(r1.state));
-      if (!r2.ok) throw new Error(r2.message);
-      state = r2.state;
+  it('AI vs AI skirmishes only issue valid commands and end with a winner', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      let state = createSkirmish(seed);
+      // Let the player side know where the enemies are, so both sides engage.
+      const enemyPositions = Object.fromEntries(
+        state.unitOrder
+          .filter((id) => state.units[id]!.side === 'enemy')
+          .map((id) => [id, state.units[id]!.pos]),
+      );
+      state = { ...state, intel: { ...state.intel, player: enemyPositions } };
+      for (let turn = 0; turn < 120 && state.status === 'playing'; turn++) state = play(state);
+      expect(state.status).not.toBe('playing');
     }
-    expect(distance(state)).toBeLessThan(start);
   });
 });

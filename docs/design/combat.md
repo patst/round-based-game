@@ -3,6 +3,8 @@
 This document defines how an attack is resolved. It belongs to [game-design.md](game-design.md) §4.6, and uses the same status tags: [Decided], [Proposed], [Open].
 Decisions are also listed in the GDD decision log (§9).
 
+**Implemented in Milestone 1:** the exact formulas and numbers the game uses now (all [Proposed]) are in [docs/milestones/M1-vertical-slice.md](../milestones/M1-vertical-slice.md#attacks-gdd-44-combatmd-c1c8) and `src/core/balance.ts`. Differences from the proposals below: every hit bleeds and a critical adds a second wound; melee attacks can be aimed too; the exact numbers open with a **123** button instead of a long press; the per-soldier auto-duck switch comes later.
+
 ## How an attack resolves [Proposed order]
 
 ```

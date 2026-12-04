@@ -2,13 +2,20 @@ import type * as THREE from 'three';
 import { planTurn } from '../ai/simpleAi';
 import {
   applyCommand,
+  attackBlock,
+  bandageApCost,
+  chebyshev,
   coordKey,
   DIRECTIONS,
   facingToward,
   planMove,
+  previewAttack,
   reachableTiles,
   sameCoord,
   unitAt,
+  viewFor,
+  visibleTiles,
+  type BodyPart,
   type Command,
   type Coord,
   type GameState,
@@ -16,42 +23,51 @@ import {
   type Unit,
 } from '../core';
 import type { GameView } from '../render/gameView';
-import type { Hud } from '../ui/hud';
-import { saveGame } from './persistence';
+import type { AttackPanelView, Hud } from '../ui/hud';
+import { clearSave, saveGame } from './persistence';
 
 /**
  * Glue between input, rules core, view and HUD.
  * Turns taps into Commands, applies them through the core, then lets the view animate the events.
+ * The view and HUD only get the player's view of the game (`viewFor`, GDD §4.7).
  *
  * Tap flow (GDD §6): tap a soldier to select → tap a tile to preview path and cost →
- * tap the same tile again to confirm. Hover (desktop) only adds a preview.
+ * tap the same tile again to confirm. Tap a visible enemy to open the attack panel →
+ * tap it again (or press Attack) to attack. Hover (desktop) only adds a preview.
  */
 export class GameController {
   state!: GameState;
+  /** What the player may see: hidden enemies removed. */
+  view!: GameState;
   selectedId: string | null = null;
   pendingTarget: Coord | null = null;
+  attackTargetId: string | null = null;
+  attackAimed = false;
+  attackPart: BodyPart = 'torso';
   private hoverTarget: Coord | null = null;
   lookMode = false;
   busy = false;
   private panAnchor: THREE.Vector3 | null = null;
 
   constructor(
-    private readonly view: GameView,
+    private readonly gameView: GameView,
     private readonly hud: Hud,
     private readonly autosave = true,
   ) {}
 
   start(state: GameState): void {
-    this.state = state;
+    this.setGameState(state);
     this.selectedId = null;
     this.pendingTarget = null;
+    this.attackTargetId = null;
     this.lookMode = false;
     this.busy = false;
-    this.view.setState(state);
+    this.gameView.setState(this.view);
     this.selectFirstReadyUnit();
     const focus = this.selected ?? this.firstUnitOf('player');
-    if (focus) this.view.centerOn(focus.pos);
+    if (focus) this.gameView.centerOn(focus.pos);
     this.refresh();
+    if (state.status !== 'playing') return;
     if (state.turn.side === 'enemy') void this.runEnemyTurn();
     else if (this.autosave) saveGame(state);
   }
@@ -64,11 +80,15 @@ export class GameController {
     return this.state.turn.side === 'player' && this.state.status === 'playing';
   }
 
+  private get canCommand(): boolean {
+    return this.isPlayerTurn && !this.busy;
+  }
+
   // ---- input -------------------------------------------------------------
 
   handleTap(clientX: number, clientY: number): void {
-    if (this.busy || !this.isPlayerTurn) return;
-    const tile = this.view.pickTile(clientX, clientY);
+    if (!this.canCommand) return;
+    const tile = this.gameView.pickTile(clientX, clientY);
     if (!tile) {
       this.cancel();
       return;
@@ -78,17 +98,20 @@ export class GameController {
       return;
     }
 
-    const unit = unitAt(this.state, tile);
+    // Only units the player can see are tappable (fog, GDD §4.7).
+    const unit = unitAt(this.view, tile);
     if (unit) {
       if (unit.side === 'player') {
-        this.select(unit.id);
+        if (!unit.downed) this.select(unit.id);
+        else this.hud.showToast(`${unit.name} is down.`);
       } else {
-        this.hud.showToast(`${unit.name} · ${unit.hp}/${unit.maxHp} HP`);
+        this.tapEnemy(unit);
       }
       return;
     }
 
     const selected = this.selected;
+    this.attackTargetId = null;
     if (!selected) return;
     if (this.pendingTarget && sameCoord(this.pendingTarget, tile)) {
       const target = tile;
@@ -96,7 +119,7 @@ export class GameController {
       void this.dispatch({ type: 'move', side: 'player', unitId: selected.id, to: target });
       return;
     }
-    if (planMove(this.state, selected, tile)) {
+    if (planMove(this.view, selected, tile)) {
       this.pendingTarget = tile;
     } else {
       this.pendingTarget = null;
@@ -106,8 +129,8 @@ export class GameController {
   }
 
   handleHover(clientX: number, clientY: number): void {
-    if (this.busy || !this.isPlayerTurn || this.lookMode) return;
-    const tile = this.view.pickTile(clientX, clientY);
+    if (!this.canCommand || this.lookMode || this.attackTargetId) return;
+    const tile = this.gameView.pickTile(clientX, clientY);
     const changed =
       (tile === null) !== (this.hoverTarget === null) ||
       (tile && this.hoverTarget && !sameCoord(tile, this.hoverTarget));
@@ -117,33 +140,46 @@ export class GameController {
   }
 
   panStart(clientX: number, clientY: number): void {
-    this.panAnchor = this.view.groundPoint(clientX, clientY);
+    this.panAnchor = this.gameView.groundPoint(clientX, clientY);
   }
 
   pan(clientX: number, clientY: number): void {
     if (!this.panAnchor) return;
-    const now = this.view.groundPoint(clientX, clientY);
-    if (now) this.view.panGround(this.panAnchor, now);
+    const now = this.gameView.groundPoint(clientX, clientY);
+    if (now) this.gameView.panGround(this.panAnchor, now);
   }
 
   zoom(factor: number): void {
-    this.view.zoomBy(factor);
+    this.gameView.zoomBy(factor);
   }
 
   rotate(delta: 1 | -1): void {
-    this.view.rotate(delta);
+    this.gameView.rotate(delta);
   }
 
   cancel(): void {
     this.pendingTarget = null;
+    this.attackTargetId = null;
     this.lookMode = false;
     this.refresh();
+  }
+
+  selectUnit(unitId: string): void {
+    const unit = this.state.units[unitId];
+    if (!unit || unit.side !== 'player' || this.busy) return;
+    if (unit.downed) {
+      this.hud.showToast(`${unit.name} is down.`);
+      return;
+    }
+    this.select(unitId);
+    this.gameView.centerOn(unit.pos);
   }
 
   toggleLook(): void {
     if (this.busy || !this.selected) return;
     this.lookMode = !this.lookMode;
     this.pendingTarget = null;
+    this.attackTargetId = null;
     this.refresh();
   }
 
@@ -158,37 +194,119 @@ export class GameController {
     });
   }
 
+  setAimed(aimed: boolean): void {
+    this.attackAimed = aimed;
+    this.refresh();
+  }
+
+  setBodyPart(part: BodyPart): void {
+    this.attackPart = part;
+    this.attackAimed = true;
+    this.refresh();
+  }
+
+  async attack(): Promise<void> {
+    const unit = this.selected;
+    const targetId = this.attackTargetId;
+    if (!this.canCommand || !unit || !targetId) return;
+    const ok = await this.dispatch({
+      type: 'attack',
+      side: 'player',
+      unitId: unit.id,
+      targetId,
+      aimed: this.attackAimed,
+      ...(this.attackAimed ? { bodyPart: this.attackPart } : {}),
+    });
+    if (ok) this.keepAttackPanelIfUseful();
+  }
+
+  bandage(): void {
+    const unit = this.selected;
+    const target = this.bandageTarget();
+    if (!this.canCommand || !unit || !target) return;
+    void this.dispatch({ type: 'bandage', side: 'player', unitId: unit.id, targetId: target.id });
+  }
+
+  reload(): void {
+    const unit = this.selected;
+    if (!this.canCommand || !unit) return;
+    void this.dispatch({ type: 'reload', side: 'player', unitId: unit.id });
+  }
+
   async endTurn(): Promise<void> {
-    if (this.busy || !this.isPlayerTurn) return;
+    if (!this.canCommand) return;
     this.pendingTarget = null;
+    this.attackTargetId = null;
     this.lookMode = false;
     const ok = await this.dispatch({ type: 'endTurn', side: 'player' });
-    if (ok) await this.runEnemyTurn();
+    if (ok && this.state.status === 'playing') await this.runEnemyTurn();
   }
 
   // ---- internals ---------------------------------------------------------
 
+  private setGameState(state: GameState): void {
+    this.state = state;
+    this.view = viewFor(state, 'player');
+  }
+
+  private tapEnemy(enemy: Unit): void {
+    const selected = this.selected;
+    if (!selected) {
+      this.hud.showToast(`${enemy.name} · ${enemy.hp}/${enemy.maxHp} HP`);
+      return;
+    }
+    this.pendingTarget = null;
+    this.lookMode = false;
+    if (this.attackTargetId === enemy.id) {
+      void this.attack();
+      return;
+    }
+    this.attackTargetId = enemy.id;
+    this.attackAimed = false;
+    this.attackPart = 'torso';
+    // Keep the target visible above the attack panel.
+    this.gameView.focusUpper(enemy.pos);
+    this.refresh();
+  }
+
+  /** After an attack, keep the panel open if the soldier can attack the same target again. */
+  private keepAttackPanelIfUseful(): void {
+    const unit = this.selected;
+    const target = this.attackTargetId ? this.state.units[this.attackTargetId] : undefined;
+    if (!unit || !target || this.state.status !== 'playing') {
+      this.attackTargetId = null;
+    } else if (attackBlock(this.state, unit, target, { aimed: false })) {
+      this.attackTargetId = null;
+    } else if (this.attackAimed && unit.ap < 3) {
+      this.attackAimed = false;
+    }
+    this.refresh();
+  }
+
   private select(unitId: string): void {
     this.selectedId = unitId;
     this.pendingTarget = null;
+    this.attackTargetId = null;
     this.lookMode = false;
-    this.view.setSelected(unitId);
+    this.gameView.setSelected(unitId);
     this.refresh();
   }
 
   private selectFirstReadyUnit(): void {
     const current = this.selected;
-    if (current && current.side === 'player') {
-      this.view.setSelected(current.id);
+    if (current && current.side === 'player' && !current.downed) {
+      this.gameView.setSelected(current.id);
       return;
     }
     const first = this.firstUnitOf('player');
     this.selectedId = first?.id ?? null;
-    this.view.setSelected(this.selectedId);
+    this.gameView.setSelected(this.selectedId);
   }
 
   private firstUnitOf(side: Unit['side']): Unit | undefined {
-    return this.state.unitOrder.map((id) => this.state.units[id]!).find((u) => u.side === side);
+    return this.state.unitOrder
+      .map((id) => this.state.units[id]!)
+      .find((u) => u.side === side && !u.downed);
   }
 
   private async lookToward(tile: Coord): Promise<void> {
@@ -214,13 +332,26 @@ export class GameController {
       this.refresh();
       return false;
     }
-    this.state = result.state;
+    this.setGameState(result.state);
     this.busy = true;
     this.refresh();
-    await this.view.playEvents(result.events, this.state);
+    await this.gameView.playEvents(result.events, this.view);
     this.busy = false;
+    this.afterCommand();
     this.refresh();
     return true;
+  }
+
+  private afterCommand(): void {
+    if (this.state.status !== 'playing') {
+      this.attackTargetId = null;
+      if (this.autosave) clearSave();
+      return;
+    }
+    if (this.selected?.downed) {
+      this.selectedId = null;
+      this.selectFirstReadyUnit();
+    }
   }
 
   private async runEnemyTurn(): Promise<void> {
@@ -229,70 +360,135 @@ export class GameController {
     for (const command of planTurn(this.state, 'enemy')) {
       const result = applyCommand(this.state, command);
       if (!result.ok) {
-        // The AI planned against a stale state; end its turn safely.
+        // The AI planned against a stale state; skip the command.
         console.warn('AI command rejected', command, result.message);
         continue;
       }
-      this.state = result.state;
-      await this.view.playEvents(result.events, this.state);
+      this.setGameState(result.state);
+      await this.gameView.playEvents(result.events, this.view);
+      this.refresh();
+      if (this.state.status !== 'playing') break;
     }
-    if (this.state.turn.side === 'enemy') {
+    if (this.state.status === 'playing' && this.state.turn.side === 'enemy') {
       const result = applyCommand(this.state, { type: 'endTurn', side: 'enemy' });
-      if (result.ok) this.state = result.state;
+      if (result.ok) {
+        this.setGameState(result.state);
+        await this.gameView.playEvents(result.events, this.view);
+      }
     }
     this.busy = false;
+    this.afterCommand();
     this.selectFirstReadyUnit();
-    if (this.autosave) saveGame(this.state);
+    if (this.autosave && this.state.status === 'playing') saveGame(this.state);
     this.refresh();
+  }
+
+  /** GDD §5.5: an adjacent bleeding ally first (cheaper), otherwise the soldier itself. */
+  private bandageTarget(): Unit | null {
+    const unit = this.selected;
+    if (!unit || unit.downed || unit.bandages <= 0) return null;
+    const allies = this.state.unitOrder
+      .map((id) => this.state.units[id]!)
+      .filter(
+        (u) =>
+          u.side === 'player' &&
+          !u.downed &&
+          u.bleeding > 0 &&
+          u.id !== unit.id &&
+          chebyshev(u.pos, unit.pos) <= 1,
+      )
+      .sort((a, b) => b.bleeding - a.bleeding);
+    if (allies[0]) return allies[0];
+    return unit.bleeding > 0 ? unit : null;
   }
 
   private previewMove(): { target: Coord; plan: PlannedMove } | null {
     const unit = this.selected;
     const target = this.pendingTarget ?? this.hoverTarget;
-    if (!unit || !target || !this.isPlayerTurn || this.busy) return null;
-    const plan = planMove(this.state, unit, target);
+    if (!unit || !target || !this.canCommand) return null;
+    const plan = planMove(this.view, unit, target);
     return plan ? { target, plan } : null;
+  }
+
+  private attackPanel(): AttackPanelView | null {
+    const unit = this.selected;
+    const target = this.attackTargetId ? this.view.units[this.attackTargetId] : undefined;
+    if (!unit || !target || target.downed || !this.isPlayerTurn) return null;
+    const options = { aimed: this.attackAimed, bodyPart: this.attackPart };
+    return {
+      target,
+      preview: previewAttack(this.state, unit, target, options),
+      aimed: this.attackAimed,
+      bodyPart: this.attackPart,
+    };
+  }
+
+  /** Enemies in range and in sight of the selected soldier (AP and reloading aside). */
+  private attackableEnemies(unit: Unit): Coord[] {
+    const ready: Unit = { ...unit, ap: Math.max(unit.ap, 4), loaded: true };
+    return this.view.unitOrder
+      .map((id) => this.view.units[id]!)
+      .filter(
+        (u) =>
+          u.side !== 'player' &&
+          !u.downed &&
+          attackBlock(this.state, ready, u, { aimed: false }) === null,
+      )
+      .map((u) => u.pos);
   }
 
   private refreshHighlights(): void {
     const unit = this.selected;
-    if (!unit || !this.isPlayerTurn || this.busy) {
-      this.view.setHighlights({});
+    if (!unit || !this.canCommand) {
+      this.gameView.setHighlights({});
       return;
     }
     if (this.lookMode) {
-      this.view.setHighlights({
+      this.gameView.setHighlights({
         look: DIRECTIONS.map((d) => ({ x: unit.pos.x + d.x, y: unit.pos.y + d.y })),
       });
       return;
     }
-    const reach = reachableTiles(this.state, unit);
+    const attackTarget = this.attackTargetId ? this.view.units[this.attackTargetId] : undefined;
+    const attackable = this.attackableEnemies(unit);
+    if (attackTarget) {
+      this.gameView.setHighlights({ attackable, target: attackTarget.pos });
+      return;
+    }
+    const reach = reachableTiles(this.view, unit);
     const ownKey = coordKey(unit.pos);
     const reachable = Object.entries(reach)
       .filter(([key]) => key !== ownKey)
       .map(([, node]) => node.pos);
     const preview = this.previewMove();
-    this.view.setHighlights({
+    this.gameView.setHighlights({
       reachable,
       path: preview?.plan.path.slice(1) ?? [],
       target: this.pendingTarget,
+      attackable,
     });
   }
 
   refresh(): void {
-    this.view.syncUnits(this.state);
-    this.view.setSelected(this.selectedId);
+    this.gameView.syncUnits(this.view);
+    this.gameView.setFog(visibleTiles(this.state, 'player'));
+    this.gameView.setSelected(this.selectedId);
     this.refreshHighlights();
     const pending =
       this.pendingTarget && this.selected
-        ? planMove(this.state, this.selected, this.pendingTarget)
+        ? planMove(this.view, this.selected, this.pendingTarget)
         : null;
+    const bandageTarget = this.bandageTarget();
+    const selected = this.selected;
     this.hud.render({
-      state: this.state,
-      selected: this.selected,
+      state: this.view,
+      selected,
       previewText: pending ? `${pending.cost} MP · tap again to move` : null,
       lookMode: this.lookMode,
       busy: this.busy,
+      attack: this.attackPanel(),
+      bandageTarget,
+      bandageCost: bandageTarget && selected ? bandageApCost(selected, bandageTarget) : 0,
     });
   }
 }

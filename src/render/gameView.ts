@@ -12,6 +12,8 @@ import { PALETTE } from './palette';
 
 /**
  * The three.js view. It READS game state and ANIMATES events; it never changes state (ADR-0003).
+ * It is given the player's view of the game (`viewFor`, GDD §4.7): enemies the player can't see
+ * are not in that state, so they are not drawn.
  * Renders on demand: frames are drawn only when something changed or an animation runs.
  */
 
@@ -21,24 +23,48 @@ export interface Highlights {
   target: Coord | null;
   /** Tiles shown while choosing a look direction. */
   look: Coord[];
+  /** Enemies that the selected soldier can attack. */
+  attackable: Coord[];
 }
 
-const EMPTY_HIGHLIGHTS: Highlights = { reachable: [], path: [], target: null, look: [] };
+/** A short text that floats up over a unit (damage, "Miss", …). Shown by the HUD. */
+export interface FloatText {
+  x: number;
+  y: number;
+  text: string;
+  kind: 'damage' | 'crit' | 'miss' | 'info';
+}
+
+const EMPTY_HIGHLIGHTS: Highlights = {
+  reachable: [],
+  path: [],
+  target: null,
+  look: [],
+  attackable: [],
+};
 const STEP_SECONDS = 0.12;
+const PROJECTILE_SECONDS_PER_TILE = 0.05;
+const PAUSE_AFTER_ATTACK = 0.35;
+const HP_CANVAS = { width: 96, height: 16 };
 
 interface UnitVisual {
   group: THREE.Group;
-  body: THREE.Mesh;
+  figure: THREE.Group;
+  body: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshLambertMaterial>;
   head: THREE.Mesh;
   facingArc: THREE.Mesh;
   selection: THREE.Mesh;
+  hpSprite: THREE.Sprite;
+  hpCanvas: HTMLCanvasElement;
+  hpTexture: THREE.CanvasTexture;
+  hpKey: string;
+  baseColor: number;
 }
 
-interface MoveAnimation {
-  visual: UnitVisual;
-  path: Coord[];
-  elapsed: number;
-  resolve: () => void;
+/** One running animation: `update` returns true when it is finished. */
+interface Animation {
+  update(dt: number): boolean;
+  resolve(): void;
 }
 
 export class GameView {
@@ -48,15 +74,21 @@ export class GameView {
   private readonly raycaster = new THREE.Raycaster();
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private terrain: THREE.Group | null = null;
+  private floor: THREE.InstancedMesh | null = null;
+  private floorColors: number[] = [];
   private highlightMesh: THREE.InstancedMesh | null = null;
+  private readonly projectile: THREE.Mesh;
   private readonly units = new Map<string, UnitVisual>();
-  private readonly animations: MoveAnimation[] = [];
+  private readonly animations: Animation[] = [];
   private frameRequested = false;
   private lastTime = 0;
   private mapSize = { width: 0, height: 0 };
   private selectedId: string | null = null;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly onFloat: (f: FloatText) => void = () => {},
+  ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.scene.background = new THREE.Color(PALETTE.background);
@@ -66,33 +98,42 @@ export class GameView {
     sun.position.set(-5, 12, 8);
     this.scene.add(sun);
 
+    this.projectile = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07, 8, 6),
+      new THREE.MeshBasicMaterial({ color: PALETTE.projectile }),
+    );
+    this.projectile.visible = false;
+    this.scene.add(this.projectile);
+
     const resize = () => this.resize();
     new ResizeObserver(resize).observe(canvas);
     resize();
   }
 
   /** Rebuilds terrain and units from scratch (new game / load). */
-  setState(state: GameState): void {
-    this.buildTerrain(state);
-    for (const visual of this.units.values()) this.scene.remove(visual.group);
+  setState(view: GameState): void {
+    this.buildTerrain(view);
+    for (const visual of this.units.values()) this.disposeVisual(visual);
     this.units.clear();
-    for (const id of state.unitOrder) {
-      const unit = state.units[id];
-      if (unit) this.units.set(id, this.createUnitVisual(unit));
-    }
-    this.syncUnits(state);
-    this.requestRender();
+    this.syncUnits(view);
   }
 
-  /** Snaps all unit visuals to the state (after animations finished). */
-  syncUnits(state: GameState): void {
+  /**
+   * Snaps all unit visuals to the state (after animations finished).
+   * Units missing from the (fogged) view state are hidden.
+   */
+  syncUnits(view: GameState): void {
+    for (const id of view.unitOrder) {
+      const unit = view.units[id];
+      if (unit && !this.units.has(id)) this.units.set(id, this.createUnitVisual(unit));
+    }
     for (const [id, visual] of this.units) {
-      const unit = state.units[id];
+      const unit = view.units[id];
+      visual.group.visible = !!unit;
       if (!unit) continue;
       visual.group.position.set(unit.pos.x, 0, unit.pos.y);
-      this.applyFacing(visual, unit.facing);
-      this.applyStance(visual, unit.stance);
-      visual.selection.visible = id === this.selectedId;
+      this.applyUnit(visual, unit);
+      visual.selection.visible = id === this.selectedId && !unit.downed;
     }
     this.requestRender();
   }
@@ -100,6 +141,20 @@ export class GameView {
   setSelected(unitId: string | null): void {
     this.selectedId = unitId;
     for (const [id, visual] of this.units) visual.selection.visible = id === unitId;
+    this.requestRender();
+  }
+
+  /** Darkens tiles that no soldier sees (GDD §4.7). `null` shows everything. */
+  setFog(visible: boolean[] | null): void {
+    const floor = this.floor;
+    if (!floor) return;
+    const color = new THREE.Color();
+    for (let i = 0; i < this.floorColors.length; i++) {
+      color.setHex(this.floorColors[i]!);
+      if (visible && !visible[i]) color.multiplyScalar(PALETTE.fogFactor);
+      floor.setColorAt(i, color);
+    }
+    if (floor.instanceColor) floor.instanceColor.needsUpdate = true;
     this.requestRender();
   }
 
@@ -113,6 +168,7 @@ export class GameView {
       if (!pathKeys.has(coordKey(c))) entries.push({ c, color: PALETTE.reachable, lift: 0.01 });
     }
     for (const c of all.path) entries.push({ c, color: PALETTE.path, lift: 0.015 });
+    for (const c of all.attackable) entries.push({ c, color: PALETTE.attackable, lift: 0.018 });
     if (all.target) entries.push({ c: all.target, color: PALETTE.target, lift: 0.02 });
     for (const c of all.look) entries.push({ c, color: PALETTE.look, lift: 0.02 });
 
@@ -131,15 +187,68 @@ export class GameView {
     this.requestRender();
   }
 
-  /** Animates events; resolves when all animations are done. */
-  async playEvents(events: GameEvent[], state: GameState): Promise<void> {
+  /**
+   * Animates events; resolves when all animations are done.
+   * `view` is the player's view AFTER the events: units that are hidden in it are not shown.
+   */
+  async playEvents(events: GameEvent[], view: GameState): Promise<void> {
     for (const event of events) {
-      if (event.type === 'unitMoved') {
-        const visual = this.units.get(event.unitId);
-        if (visual) await this.animateMove(visual, event.path);
+      switch (event.type) {
+        case 'unitMoved': {
+          const unit = view.units[event.unitId];
+          if (unit && !this.units.has(event.unitId)) {
+            this.units.set(event.unitId, this.createUnitVisual(unit));
+          }
+          const visual = this.units.get(event.unitId);
+          if (visual && (visual.group.visible || unit)) {
+            visual.group.visible = true;
+            await this.animateMove(visual, event.path);
+          }
+          break;
+        }
+        case 'autoDucked': {
+          const visual = this.visible(event.unitId);
+          if (visual) {
+            this.applyStance(visual, 'ducked');
+            this.float(visual, 'Duck!', 'info');
+          }
+          break;
+        }
+        case 'attacked':
+          await this.animateAttack(event);
+          break;
+        case 'bled': {
+          const visual = this.visible(event.unitId);
+          if (visual) {
+            this.float(visual, `−${event.damage} bleeding`, 'damage');
+            await this.wait(PAUSE_AFTER_ATTACK);
+          }
+          break;
+        }
+        case 'unitDowned': {
+          const visual = this.visible(event.unitId);
+          if (visual) {
+            this.applyDowned(visual, true);
+            this.float(visual, 'Down!', 'crit');
+            await this.wait(PAUSE_AFTER_ATTACK);
+          }
+          break;
+        }
+        case 'bandaged': {
+          const visual = this.visible(event.targetId);
+          if (visual) this.float(visual, 'Bandaged', 'info');
+          break;
+        }
+        case 'reloaded': {
+          const visual = this.visible(event.unitId);
+          if (visual) this.float(visual, 'Reloaded', 'info');
+          break;
+        }
+        default:
+          break;
       }
     }
-    this.syncUnits(state);
+    this.syncUnits(view);
   }
 
   get isAnimating(): boolean {
@@ -171,16 +280,23 @@ export class GameView {
 
   /** Tile centre → client coordinates. Used by input tests (e2e). */
   tileToScreen(c: Coord): { x: number; y: number } {
-    const rect = this.canvas.getBoundingClientRect();
-    const v = new THREE.Vector3(c.x, 0, c.y).project(this.iso.camera);
-    return {
-      x: rect.left + ((v.x + 1) / 2) * rect.width,
-      y: rect.top + ((1 - v.y) / 2) * rect.height,
-    };
+    return this.worldToScreen(new THREE.Vector3(c.x, 0, c.y));
   }
 
   centerOn(c: Coord): void {
     this.iso.lookAt(c.x, c.y);
+    this.requestRender();
+  }
+
+  /**
+   * Centres the camera so that the tile appears at `fraction` of the screen height
+   * (e.g. 0.3 = upper third), so the attack panel doesn't cover it.
+   */
+  focusUpper(c: Coord, fraction = 0.3): void {
+    this.iso.lookAt(c.x, c.y);
+    const rect = this.canvas.getBoundingClientRect();
+    const to = this.groundPoint(rect.left + rect.width / 2, rect.top + rect.height * fraction);
+    if (to) this.panGround(new THREE.Vector3(c.x, 0, c.y), to);
     this.requestRender();
   }
 
@@ -209,14 +325,54 @@ export class GameView {
     requestAnimationFrame((time) => this.frame(time));
   }
 
+  // ---- internals ---------------------------------------------------------
+
+  private worldToScreen(v: THREE.Vector3): { x: number; y: number } {
+    const rect = this.canvas.getBoundingClientRect();
+    const p = v.clone().project(this.iso.camera);
+    return {
+      x: rect.left + ((p.x + 1) / 2) * rect.width,
+      y: rect.top + ((1 - p.y) / 2) * rect.height,
+    };
+  }
+
+  private visible(unitId: string): UnitVisual | null {
+    const visual = this.units.get(unitId);
+    return visual && visual.group.visible ? visual : null;
+  }
+
+  private float(visual: UnitVisual, text: string, kind: FloatText['kind']): void {
+    const p = visual.group.position.clone();
+    p.y = 1.5;
+    this.onFloat({ ...this.worldToScreen(p), text, kind });
+  }
+
   private frame(time: number): void {
     this.frameRequested = false;
     const dt = this.lastTime === 0 ? 0 : Math.min((time - this.lastTime) / 1000, 0.1);
     this.lastTime = time;
-    this.stepAnimations(dt);
+    for (let i = this.animations.length - 1; i >= 0; i--) {
+      const a = this.animations[i]!;
+      if (a.update(dt)) {
+        this.animations.splice(i, 1);
+        a.resolve();
+      }
+    }
     this.renderer.render(this.scene, this.iso.camera);
     if (this.animations.length > 0) this.requestRender();
     else this.lastTime = 0;
+  }
+
+  private animate(update: (dt: number) => boolean): Promise<void> {
+    return new Promise((resolve) => {
+      this.animations.push({ update, resolve });
+      this.requestRender();
+    });
+  }
+
+  private wait(seconds: number): Promise<void> {
+    let elapsed = 0;
+    return this.animate((dt) => (elapsed += dt) >= seconds);
   }
 
   private resize(): void {
@@ -235,16 +391,24 @@ export class GameView {
     const group = new THREE.Group();
 
     const floorGeo = new THREE.BoxGeometry(0.96, 0.2, 0.96);
-    const floorMat = new THREE.MeshLambertMaterial();
-    const floor = new THREE.InstancedMesh(floorGeo, floorMat, tiles.length);
-    const wallTiles = tiles.filter((t) => t.kind === 'wall').length;
-    const wallGeo = new THREE.BoxGeometry(1, 1.2, 1);
-    const wallMat = new THREE.MeshLambertMaterial({ color: PALETTE.wall });
-    const walls = new THREE.InstancedMesh(wallGeo, wallMat, Math.max(1, wallTiles));
+    const floor = new THREE.InstancedMesh(floorGeo, new THREE.MeshLambertMaterial(), tiles.length);
+    const count = (kind: string) => Math.max(1, tiles.filter((t) => t.kind === kind).length);
+    const walls = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1.2, 1),
+      new THREE.MeshLambertMaterial({ color: PALETTE.wall }),
+      count('wall'),
+    );
+    const crates = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.78, 0.55, 0.78),
+      new THREE.MeshLambertMaterial({ color: PALETTE.crate }),
+      count('cover'),
+    );
 
     const m = new THREE.Matrix4();
     const color = new THREE.Color();
     let wallIndex = 0;
+    let crateIndex = 0;
+    this.floorColors = [];
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const tile = tiles[y * width + x]!;
@@ -257,17 +421,23 @@ export class GameView {
             : (x + y) % 2 === 0
               ? PALETTE.grassA
               : PALETTE.grassB;
+        this.floorColors.push(hex);
         floor.setColorAt(i, color.setHex(hex));
         if (tile.kind === 'wall') {
           m.makeTranslation(x, 0.6, y);
           walls.setMatrixAt(wallIndex++, m);
+        } else if (tile.kind === 'cover') {
+          m.makeTranslation(x, 0.275, y);
+          crates.setMatrixAt(crateIndex++, m);
         }
       }
     }
     walls.count = wallIndex;
-    group.add(floor, walls);
+    crates.count = crateIndex;
+    group.add(floor, walls, crates);
     this.scene.add(group);
     this.terrain = group;
+    this.floor = floor;
 
     const hlGeo = new THREE.PlaneGeometry(0.9, 0.9);
     hlGeo.rotateX(-Math.PI / 2);
@@ -284,10 +454,11 @@ export class GameView {
 
   private createUnitVisual(unit: Unit): UnitVisual {
     const group = new THREE.Group();
-    const color = unit.side === 'player' ? PALETTE.player : PALETTE.enemy;
+    const figure = new THREE.Group();
+    const baseColor = unit.side === 'player' ? PALETTE.player : PALETTE.enemy;
     const body = new THREE.Mesh(
       new THREE.CylinderGeometry(0.22, 0.28, 0.8, 8),
-      new THREE.MeshLambertMaterial({ color }),
+      new THREE.MeshLambertMaterial({ color: baseColor }),
     );
     body.position.y = 0.4;
     const head = new THREE.Mesh(
@@ -295,6 +466,7 @@ export class GameView {
       new THREE.MeshLambertMaterial({ color: PALETTE.head }),
     );
     head.position.y = 0.95;
+    figure.add(body, head);
 
     // Facing arc on the ground: a quarter ring pointing to local +z (GDD §6: "arc at the unit's feet").
     const arcGeo = new THREE.RingGeometry(0.32, 0.44, 12, 1, Math.PI / 4, Math.PI / 2);
@@ -316,10 +488,47 @@ export class GameView {
     selection.position.y = 0.025;
     selection.visible = false;
 
-    group.add(body, head, facingArc, selection);
+    // Health bar with bleeding marks (GDD §4.6, §6): a camera-facing sprite drawn on a canvas.
+    const hpCanvas = document.createElement('canvas');
+    hpCanvas.width = HP_CANVAS.width;
+    hpCanvas.height = HP_CANVAS.height;
+    const hpTexture = new THREE.CanvasTexture(hpCanvas);
+    hpTexture.colorSpace = THREE.SRGBColorSpace;
+    const hpSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: hpTexture, depthTest: false, transparent: true }),
+    );
+    hpSprite.scale.set(0.9, 0.15, 1);
+    hpSprite.position.y = 1.35;
+    hpSprite.renderOrder = 10;
+
+    group.add(figure, facingArc, selection, hpSprite);
     group.name = `unit:${unit.id}`;
     this.scene.add(group);
-    return { group, body, head, facingArc, selection };
+    return {
+      group,
+      figure,
+      body,
+      head,
+      facingArc,
+      selection,
+      hpSprite,
+      hpCanvas,
+      hpTexture,
+      hpKey: '',
+      baseColor,
+    };
+  }
+
+  private disposeVisual(visual: UnitVisual): void {
+    this.scene.remove(visual.group);
+    visual.hpTexture.dispose();
+  }
+
+  private applyUnit(visual: UnitVisual, unit: Unit): void {
+    this.applyFacing(visual, unit.facing);
+    this.applyStance(visual, unit.stance);
+    this.applyDowned(visual, unit.downed);
+    this.drawHealthBar(visual, unit);
   }
 
   private applyFacing(visual: UnitVisual, facing: number): void {
@@ -333,32 +542,111 @@ export class GameView {
     visual.body.scale.y = ducked ? 0.6 : 1;
     visual.body.position.y = ducked ? 0.24 : 0.4;
     visual.head.position.y = ducked ? 0.63 : 0.95;
+    this.requestRender();
+  }
+
+  /** GDD §5.3: downed units lie on their tile, greyed out. */
+  private applyDowned(visual: UnitVisual, downed: boolean): void {
+    visual.figure.rotation.x = downed ? Math.PI / 2 : 0;
+    visual.figure.position.y = downed ? 0.22 : 0;
+    visual.body.material.color.setHex(downed ? PALETTE.downed : visual.baseColor);
+    visual.facingArc.visible = !downed;
+    visual.hpSprite.visible = !downed;
+    if (downed) visual.selection.visible = false;
+    this.requestRender();
+  }
+
+  private drawHealthBar(visual: UnitVisual, unit: Unit): void {
+    const key = `${unit.hp}/${unit.maxHp}/${unit.bleeding}`;
+    if (visual.hpKey === key) return;
+    visual.hpKey = key;
+    const ctx = visual.hpCanvas.getContext('2d');
+    if (!ctx) return;
+    const { width, height } = HP_CANVAS;
+    const barWidth = width - 26;
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = hex(PALETTE.hpBack);
+    ctx.fillRect(0, 2, barWidth, height - 4);
+    const frac = unit.maxHp > 0 ? unit.hp / unit.maxHp : 0;
+    ctx.fillStyle = hex(frac > 0.6 ? PALETTE.hpGood : frac > 0.3 ? PALETTE.hpMid : PALETTE.hpLow);
+    ctx.fillRect(2, 4, Math.round((barWidth - 4) * frac), height - 8);
+    // One red drop per bleeding wound (GDD §4.6).
+    for (let i = 0; i < unit.bleeding; i++) {
+      ctx.fillStyle = hex(PALETTE.bleeding);
+      ctx.beginPath();
+      ctx.arc(barWidth + 5 + i * 8, height / 2, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    visual.hpTexture.needsUpdate = true;
+    this.requestRender();
   }
 
   private animateMove(visual: UnitVisual, path: Coord[]): Promise<void> {
-    return new Promise((resolve) => {
-      this.animations.push({ visual, path, elapsed: 0, resolve });
-      this.requestRender();
+    let elapsed = 0;
+    return this.animate((dt) => {
+      elapsed += dt;
+      const progress = elapsed / STEP_SECONDS;
+      const segment = Math.min(Math.floor(progress), path.length - 1);
+      const from = path[segment]!;
+      const to = path[Math.min(segment + 1, path.length - 1)]!;
+      const t = Math.min(progress - segment, 1);
+      visual.group.position.set(from.x + (to.x - from.x) * t, 0, from.y + (to.y - from.y) * t);
+      if (to !== from) visual.facingArc.rotation.y = Math.atan2(to.x - from.x, to.y - from.y);
+      return progress >= path.length - 1;
     });
   }
 
-  private stepAnimations(dt: number): void {
-    for (let i = this.animations.length - 1; i >= 0; i--) {
-      const a = this.animations[i]!;
-      a.elapsed += dt;
-      const progress = a.elapsed / STEP_SECONDS;
-      const segment = Math.min(Math.floor(progress), a.path.length - 1);
-      const from = a.path[segment]!;
-      const to = a.path[Math.min(segment + 1, a.path.length - 1)]!;
-      const t = Math.min(progress - segment, 1);
-      a.visual.group.position.set(from.x + (to.x - from.x) * t, 0, from.y + (to.y - from.y) * t);
-      if (to !== from) {
-        a.visual.facingArc.rotation.y = Math.atan2(to.x - from.x, to.y - from.y);
-      }
-      if (progress >= a.path.length - 1) {
-        this.animations.splice(i, 1);
-        a.resolve();
+  private async animateAttack(event: Extract<GameEvent, { type: 'attacked' }>): Promise<void> {
+    const attacker = this.visible(event.unitId);
+    const target = this.visible(event.targetId);
+    if (attacker && target) {
+      const from = attacker.group.position.clone();
+      const to = target.group.position.clone();
+      attacker.facingArc.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
+      if (event.weapon === 'sword' || event.weapon === 'mace') {
+        await this.animateLunge(attacker, from, to);
+      } else {
+        await this.animateProjectile(from, to);
       }
     }
+    if (target) {
+      if (!event.hit) this.float(target, 'Miss', 'miss');
+      else if (event.critical) this.float(target, `−${event.damage} critical!`, 'crit');
+      else this.float(target, `−${event.damage}`, 'damage');
+      await this.wait(PAUSE_AFTER_ATTACK);
+    }
   }
+
+  private animateProjectile(from: THREE.Vector3, to: THREE.Vector3): Promise<void> {
+    const start = from.clone().setY(0.8);
+    const end = to.clone().setY(0.7);
+    const duration = Math.max(0.15, start.distanceTo(end) * PROJECTILE_SECONDS_PER_TILE);
+    let elapsed = 0;
+    this.projectile.visible = true;
+    return this.animate((dt) => {
+      elapsed += dt;
+      const t = Math.min(elapsed / duration, 1);
+      this.projectile.position.lerpVectors(start, end, t);
+      this.projectile.position.y += Math.sin(t * Math.PI) * 0.4;
+      if (t >= 1) this.projectile.visible = false;
+      return t >= 1;
+    });
+  }
+
+  private animateLunge(visual: UnitVisual, from: THREE.Vector3, to: THREE.Vector3): Promise<void> {
+    const dir = to.clone().sub(from).setY(0).normalize().multiplyScalar(0.35);
+    let elapsed = 0;
+    const duration = 0.25;
+    return this.animate((dt) => {
+      elapsed += dt;
+      const t = Math.min(elapsed / duration, 1);
+      const k = Math.sin(t * Math.PI);
+      visual.group.position.set(from.x + dir.x * k, 0, from.z + dir.z * k);
+      return t >= 1;
+    });
+  }
+}
+
+function hex(value: number): string {
+  return `#${value.toString(16).padStart(6, '0')}`;
 }

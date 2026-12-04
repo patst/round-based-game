@@ -1,89 +1,202 @@
 import {
   applyCommand,
+  bandageApCost,
   chebyshev,
   coordKey,
+  coverAgainst,
   facingToward,
   halfToMp,
+  previewAttack,
   reachableTiles,
+  visibleEnemyIds,
+  weaponOf,
+  type AttackOptions,
   type Command,
+  type Coord,
   type GameState,
   type SideId,
   type Unit,
 } from '../core';
 
 /**
- * M0 enemy AI: each enemy walks towards the nearest player soldier and stops next to it,
- * then looks at it. There are no attacks in M0.
+ * M1 enemy AI: a small, fair utility AI (GDD §4.9, docs/milestones/M1-vertical-slice.md).
  *
- * The AI only produces Commands — the same ones the player uses (GDD §4.9, ADR-0003).
- * It is deterministic: ties are broken by tile order, not by randomness.
- * Later this becomes a utility-based AI (GDD §4.9).
+ * - Fair: it only uses what its side sees now or saw before (state.intel), never hidden positions.
+ * - It produces the same Commands as the player (ADR-0003) and plans against the real rules:
+ *   every command is applied to a copy of the state before the next one is chosen.
+ * - Deterministic: ties are broken by tile key order, never by randomness.
  */
+
+/** Tunable weights of the tile score. Not gameplay rules, so they live here, not in balance.ts. */
+const WEIGHTS = {
+  canAttack: 100,
+  expectedDamage: 5,
+  cover: { none: 0, half: 8, full: 14 },
+  distance: 3,
+  mp: 0.5,
+  /** Melee: extra for flank/rear tiles (combat.md C5). */
+  angle: { front: 0, flank: 4, behind: 8 },
+} as const;
+
+interface KnownEnemy {
+  id: string;
+  pos: Coord;
+  /** True if the side sees this unit right now (it can be attacked). */
+  visible: boolean;
+}
+
 export function planTurn(state: GameState, side: SideId = 'enemy'): Command[] {
   const commands: Command[] = [];
   let current = state;
+  const run = (command: Command): boolean => {
+    const result = applyCommand(current, command);
+    if (!result.ok) return false;
+    commands.push(command);
+    current = result.state;
+    return true;
+  };
 
-  for (const id of current.unitOrder) {
-    const unit = current.units[id];
-    if (!unit || unit.side !== side) continue;
-    const target = nearestOpponent(current, unit);
-    if (!target) continue;
+  for (const id of state.unitOrder) {
+    if (current.status !== 'playing') break;
+    const start = current.units[id];
+    if (!start || start.side !== side || start.downed) continue;
 
-    const move = bestMoveToward(current, unit, target);
-    if (move) {
-      const result = applyCommand(current, move);
-      if (result.ok) {
-        commands.push(move);
-        current = result.state;
-      }
+    // 1. Treat own bleeding when it matters (GDD §5.5).
+    if (
+      start.bleeding > 0 &&
+      start.bandages > 0 &&
+      (start.bleeding >= 2 || start.hp < start.maxHp / 2) &&
+      start.ap >= bandageApCost(start, start)
+    ) {
+      run({ type: 'bandage', side, unitId: id, targetId: id });
     }
 
-    const moved = current.units[id]!;
-    const facing = facingToward(moved.pos, target.pos, moved.facing);
-    if (facing !== moved.facing && moved.freeFacing) {
-      const face: Command = { type: 'face', side, unitId: id, facing };
-      const result = applyCommand(current, face);
-      if (result.ok) {
-        commands.push(face);
-        current = result.state;
-      }
+    // 2. Reload first, so the unit can shoot this turn.
+    reloadIfNeeded(current, id, run);
+
+    // 3. Guard until an enemy is known.
+    const known = knownEnemies(current, side);
+    if (known.length === 0) continue;
+
+    // 4. Move to the best tile.
+    const unit = current.units[id]!;
+    const to = bestTile(current, unit, known);
+    if (to) run({ type: 'move', side, unitId: id, to });
+
+    // 5. Attack while AP last.
+    for (let i = 0; i < 4 && current.status === 'playing'; i++) {
+      const attack = bestAttack(current, current.units[id]!);
+      if (!attack || !run(attack)) break;
+    }
+    reloadIfNeeded(current, id, run);
+
+    // 6. Look at the closest known enemy (free right after a move).
+    const after = current.units[id]!;
+    const closest = closestKnown(after, knownEnemies(current, side));
+    if (closest && after.freeFacing) {
+      const facing = facingToward(after.pos, closest.pos, after.facing);
+      if (facing !== after.facing) run({ type: 'face', side, unitId: id, facing });
     }
   }
 
-  commands.push({ type: 'endTurn', side });
+  if (current.status === 'playing') commands.push({ type: 'endTurn', side });
   return commands;
 }
 
-function nearestOpponent(state: GameState, unit: Unit): Unit | undefined {
-  let best: Unit | undefined;
-  let bestDistance = Infinity;
+function reloadIfNeeded(state: GameState, id: string, run: (c: Command) => boolean): void {
+  const unit = state.units[id]!;
+  const weapon = weaponOf(unit);
+  if (weapon.reloadAp > 0 && !unit.loaded && unit.ap >= weapon.reloadAp) {
+    run({ type: 'reload', side: unit.side, unitId: id });
+  }
+}
+
+/** Enemies the side sees now plus last known positions (GDD §4.7). */
+export function knownEnemies(state: GameState, side: SideId): KnownEnemy[] {
+  const visible = new Set(visibleEnemyIds(state, side));
+  const result: KnownEnemy[] = [];
   for (const id of state.unitOrder) {
-    const other = state.units[id];
-    if (!other || other.side === unit.side) continue;
-    const d = chebyshev(unit.pos, other.pos);
-    if (d < bestDistance) {
-      best = other;
-      bestDistance = d;
+    const u = state.units[id]!;
+    if (u.side === side) continue;
+    if (visible.has(id)) {
+      if (!u.downed) result.push({ id, pos: u.pos, visible: true });
+    } else {
+      const last = state.intel[side][id];
+      if (last && !u.downed) result.push({ id, pos: last, visible: false });
     }
+  }
+  return result;
+}
+
+function closestKnown(unit: Unit, known: KnownEnemy[]): KnownEnemy | undefined {
+  let best: KnownEnemy | undefined;
+  for (const k of known) {
+    if (!best || chebyshev(unit.pos, k.pos) < chebyshev(unit.pos, best.pos)) best = k;
   }
   return best;
 }
 
-function bestMoveToward(state: GameState, unit: Unit, target: Unit): Command | null {
-  if (chebyshev(unit.pos, target.pos) <= 1) return null;
+function expectedDamage(state: GameState, attacker: Unit, target: Unit, options: AttackOptions) {
+  const p = previewAttack(state, attacker, target, options);
+  if (p.blocked) return null;
+  return { value: (p.hitChance / 100) * ((p.damage.min + p.damage.max) / 2), preview: p };
+}
+
+/** The attack option for the AP left: 3 AP → aimed (torso), otherwise snap (GDD §4.4). */
+function optionsFor(unit: Unit): AttackOptions {
+  return unit.ap === 3 ? { aimed: true, bodyPart: 'torso' } : { aimed: false };
+}
+
+function bestAttack(state: GameState, unit: Unit): Command | null {
+  const options = optionsFor(unit);
+  let best: { id: string; value: number } | null = null;
+  for (const id of visibleEnemyIds(state, unit.side)) {
+    const target = state.units[id]!;
+    const e = expectedDamage(state, unit, target, options);
+    if (e && (!best || e.value > best.value)) best = { id, value: e.value };
+  }
+  if (!best) return null;
+  return { type: 'attack', side: unit.side, unitId: unit.id, targetId: best.id, ...options };
+}
+
+/** Scores every reachable tile; returns the best one, or null to stay. */
+function bestTile(state: GameState, unit: Unit, known: KnownEnemy[]): Coord | null {
   const reach = reachableTiles(state, unit);
-  let bestKey: string | null = null;
-  let bestScore = Infinity;
+  const melee = weaponOf(unit).melee;
+  // Plan the attack with the AP left after moving (reload needs are handled before).
+  const options: AttackOptions = { aimed: false };
+  let bestKey = coordKey(unit.pos);
+  let bestScore = -Infinity;
+
   for (const key of Object.keys(reach).sort()) {
     const node = reach[key]!;
-    // Distance to target dominates; spend fewer MP when equal.
-    const score = chebyshev(node.pos, target.pos) * 100 + halfToMp(node.half);
-    if (score < bestScore) {
+    const moved: Unit = { ...unit, pos: node.pos };
+    const there: GameState = { ...state, units: { ...state.units, [unit.id]: moved } };
+    let attackScore = 0;
+    for (const k of known) {
+      if (!k.visible) continue;
+      const target = state.units[k.id]!;
+      const e = expectedDamage(there, moved, target, options);
+      if (!e) continue;
+      const angle = melee ? WEIGHTS.angle[e.preview.angle] : 0;
+      attackScore = Math.max(
+        attackScore,
+        WEIGHTS.canAttack + e.value * WEIGHTS.expectedDamage + angle,
+      );
+    }
+    let cover = 0;
+    if (!melee) {
+      for (const k of known) cover += WEIGHTS.cover[coverAgainst(state.map, node.pos, k.pos)];
+      cover /= known.length;
+    }
+    const nearest = Math.min(...known.map((k) => chebyshev(node.pos, k.pos)));
+    const approach = attackScore > 0 ? 0 : -nearest * WEIGHTS.distance;
+    const score = attackScore + cover + approach - halfToMp(node.half) * WEIGHTS.mp;
+    if (score > bestScore) {
       bestScore = score;
       bestKey = key;
     }
   }
-  if (bestKey === null || bestKey === coordKey(unit.pos)) return null;
-  const to = reach[bestKey]!.pos;
-  return { type: 'move', side: unit.side, unitId: unit.id, to };
+  if (bestKey === coordKey(unit.pos)) return null;
+  return reach[bestKey]!.pos;
 }

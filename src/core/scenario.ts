@@ -2,11 +2,23 @@ import { BALANCE } from './balance';
 import { DIRECTIONS, coordKey, inBounds, isDiagonal, tileAt } from './grid';
 import { baseActionPoints, baseMovementPoints, maxHpFor } from './rules/budget';
 import { RngCursor, createRng } from './rng';
-import type { Attributes, Coord, Facing, GameState, MapData, SideId, Tile, Unit } from './types';
+import { updateIntel } from './rules/visibility';
+import type {
+  Attributes,
+  Coord,
+  Facing,
+  GameState,
+  MapData,
+  SideId,
+  Tile,
+  Unit,
+  WeaponId,
+} from './types';
 
 /**
- * M0 test skirmish: a small generated map with two player soldiers and two enemies.
- * Deterministic for a given seed (ADR-0003).
+ * Battle scenarios. Deterministic for a given seed (ADR-0003).
+ * - skirmish: generated 18×18 map, 2 soldiers vs 3 bandits (M1 vertical slice, GDD §8)
+ * - duel: small fixed map, 1 vs 1 wounded deserter, visible from the start (tests, quick checks)
  */
 
 export interface SkirmishOptions {
@@ -14,22 +26,26 @@ export interface SkirmishOptions {
   height?: number;
 }
 
-interface UnitSpec {
+export interface UnitSpec {
   id: string;
   name: string;
   side: SideId;
   pos: Coord;
   facing: Facing;
   attributes: Attributes;
+  weapon: WeaponId;
+  /** Start with fewer HP than max (e.g. an already wounded unit). */
+  hp?: number;
 }
 
 const PLAYER_SPAWNS: Coord[] = [
-  { x: 2, y: 13 },
-  { x: 3, y: 12 },
+  { x: 2, y: 15 },
+  { x: 3, y: 14 },
 ];
 const ENEMY_SPAWNS: Coord[] = [
+  { x: 15, y: 2 },
+  { x: 15, y: 5 },
   { x: 12, y: 2 },
-  { x: 13, y: 4 },
 ];
 
 function attrs(partial: Partial<Attributes>): Attributes {
@@ -52,6 +68,7 @@ const UNIT_SPECS: UnitSpec[] = [
     pos: PLAYER_SPAWNS[0]!,
     facing: 1,
     attributes: attrs({ agility: 60, marksmanship: 65 }),
+    weapon: 'shortBow',
   },
   {
     id: 'p2',
@@ -59,7 +76,8 @@ const UNIT_SPECS: UnitSpec[] = [
     side: 'player',
     pos: PLAYER_SPAWNS[1]!,
     facing: 1,
-    attributes: attrs({ agility: 35, strength: 70, medicine: 45 }),
+    attributes: attrs({ agility: 35, strength: 70, medicine: 55 }),
+    weapon: 'crossbow',
   },
   {
     id: 'e1',
@@ -67,7 +85,8 @@ const UNIT_SPECS: UnitSpec[] = [
     side: 'enemy',
     pos: ENEMY_SPAWNS[0]!,
     facing: 5,
-    attributes: attrs({ agility: 40 }),
+    attributes: attrs({ agility: 40, health: 30, strength: 55 }),
+    weapon: 'mace',
   },
   {
     id: 'e2',
@@ -75,7 +94,17 @@ const UNIT_SPECS: UnitSpec[] = [
     side: 'enemy',
     pos: ENEMY_SPAWNS[1]!,
     facing: 5,
-    attributes: attrs({ agility: 50, marksmanship: 55 }),
+    attributes: attrs({ agility: 45, health: 30, marksmanship: 45 }),
+    weapon: 'shortBow',
+  },
+  {
+    id: 'e3',
+    name: 'Crossbowman',
+    side: 'enemy',
+    pos: ENEMY_SPAWNS[2]!,
+    facing: 5,
+    attributes: attrs({ agility: 35, health: 30, marksmanship: 40 }),
+    weapon: 'crossbow',
   },
 ];
 
@@ -103,6 +132,16 @@ function generateMap(rng: RngCursor, width: number, height: number): MapData {
         if (rng.float() < 0.6) set({ x: cx + dx, y: cy + dy }, 'rough');
       }
     }
+  }
+
+  // Crates and low walls: half cover (M1).
+  const crates = rng.int(7, 10);
+  for (let i = 0; i < crates; i++) {
+    const cx = rng.int(1, width - 2);
+    const cy = rng.int(1, height - 2);
+    set({ x: cx, y: cy }, 'cover');
+    if (rng.float() < 0.5)
+      set(rng.float() < 0.5 ? { x: cx + 1, y: cy } : { x: cx, y: cy + 1 }, 'cover');
   }
 
   // Short wall segments (ruins).
@@ -139,42 +178,128 @@ function isConnected(map: MapData): boolean {
   return seen.size === walkable;
 }
 
-function createUnit(spec: UnitSpec): Unit {
+/** Builds a unit at full budget with the M1 starting kit (leather jerkin, bandages). */
+export function createUnit(spec: UnitSpec): Unit {
   const maxHp = maxHpFor(spec.attributes);
   const unit: Unit = {
-    ...spec,
+    id: spec.id,
+    name: spec.name,
+    side: spec.side,
     pos: { ...spec.pos },
+    facing: spec.facing,
+    attributes: { ...spec.attributes },
     stance: 'standing',
-    hp: maxHp,
+    hp: spec.hp ?? maxHp,
     maxHp,
     mp: 0,
     ap: 0,
     load: 0,
     freeFacing: false,
+    weapon: spec.weapon,
+    loaded: true,
+    armor: { head: 0, torso: BALANCE.armor.leather, legs: 0 },
+    bleeding: 0,
+    legWounds: 0,
+    bandages:
+      spec.side === 'player' ? BALANCE.wounds.soldierBandages : BALANCE.wounds.enemyBandages,
+    downed: false,
+    autoDuckUsed: false,
   };
   return { ...unit, mp: baseMovementPoints(unit), ap: baseActionPoints() };
 }
 
+/** Assembles a GameState from a map and units, with intel already computed. */
+export function buildBattle(map: MapData, specs: UnitSpec[], rng: GameState['rng']): GameState {
+  const units: Record<string, Unit> = {};
+  for (const spec of specs) units[spec.id] = createUnit(spec);
+  const state: GameState = {
+    version: 2,
+    map,
+    units,
+    unitOrder: specs.map((s) => s.id),
+    turn: { number: 1, side: 'player' },
+    rng,
+    status: 'playing',
+    intel: { player: {}, enemy: {} },
+  };
+  return { ...state, intel: updateIntel(state) };
+}
+
 export function createSkirmish(seed: number, options: SkirmishOptions = {}): GameState {
-  const width = options.width ?? 16;
-  const height = options.height ?? 16;
+  const width = options.width ?? 18;
+  const height = options.height ?? 18;
   const rng = new RngCursor(createRng(seed));
 
   let map = generateMap(rng, width, height);
   for (let attempt = 0; attempt < 50 && !isConnected(map); attempt++) {
     map = generateMap(rng, width, height);
   }
+  return buildBattle(map, UNIT_SPECS, rng.state);
+}
 
-  const units: Record<string, Unit> = {};
-  for (const spec of UNIT_SPECS) units[spec.id] = createUnit(spec);
-
-  return {
-    version: 1,
-    map,
-    units,
-    unitOrder: UNIT_SPECS.map((s) => s.id),
-    turn: { number: 1, side: 'player' },
-    rng: rng.state,
-    status: 'playing',
+/** Map rows: '.' grass, ',' rough, 'c' cover, '#' wall. */
+export function mapFromRows(rows: readonly string[]): MapData {
+  const kinds: Record<string, Tile['kind']> = {
+    '.': 'grass',
+    ',': 'rough',
+    c: 'cover',
+    '#': 'wall',
   };
+  const tiles: Tile[] = [];
+  for (const row of rows) {
+    for (const ch of row) tiles.push({ kind: kinds[ch] ?? 'grass', height: 0 });
+  }
+  return { width: rows[0]?.length ?? 0, height: rows.length, tiles };
+}
+
+const DUEL_MAP = [
+  '..........',
+  '..c....#..',
+  '..c....#..',
+  '..........',
+  '..........',
+  '...,,.....',
+  '.....#c...',
+  '..........',
+];
+
+/** A tiny 1-vs-1 for tests and quick manual checks: the enemy is visible from the start. */
+export function createDuel(seed: number): GameState {
+  return buildBattle(
+    mapFromRows(DUEL_MAP),
+    [
+      {
+        id: 'p1',
+        name: 'Mira',
+        side: 'player',
+        pos: { x: 2, y: 4 },
+        facing: 2,
+        attributes: attrs({ agility: 60, marksmanship: 65 }),
+        weapon: 'shortBow',
+      },
+      {
+        id: 'e1',
+        name: 'Deserter',
+        side: 'enemy',
+        pos: { x: 7, y: 4 },
+        facing: 6,
+        attributes: attrs({ agility: 30, health: 30, marksmanship: 40 }),
+        weapon: 'shortBow',
+        hp: 4,
+      },
+    ],
+    createRng(seed),
+  );
+}
+
+export type ScenarioId = 'skirmish' | 'duel';
+
+/** Scenario registry (URL parameter `?scenario=`). */
+export const SCENARIOS: Record<ScenarioId, (seed: number) => GameState> = {
+  skirmish: (seed) => createSkirmish(seed),
+  duel: (seed) => createDuel(seed),
+};
+
+export function isScenarioId(value: string): value is ScenarioId {
+  return value in SCENARIOS;
 }

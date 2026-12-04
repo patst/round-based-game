@@ -1,6 +1,6 @@
 # Architecture Overview
 
-Status: implemented in Milestone 0. Based on ADR-0002 (three.js, accepted) and ADR-0003 (deterministic command-based core).
+Status: implemented in Milestones 0 and 1. Based on ADR-0002 (three.js, accepted) and ADR-0003 (deterministic command-based core).
 
 ## Layers
 
@@ -15,7 +15,7 @@ Status: implemented in Milestone 0. Based on ADR-0002 (three.js, accepted) and A
 │ ai/        enemy AI: state → Command[]                   │  ← same commands as the player
 ├──────────────────────────────────────────────────────────┤
 │ core/      PURE rules: GameState, Commands, Events, RNG, │  ← no imports from the layers above
-│            pathfinding, budgets, scenario, save format   │
+│            pathfinding, LOS/fog, combat, scenarios, save │
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -30,10 +30,13 @@ tap ─▶ app/controller ─Command─▶ core.applyCommand(state, cmd)
                                       │
                          ok: { state', events[] }
                                       │
-           controller.state = state' ─┴─▶ render.playEvents(events) ─▶ ui.render(state')
+      controller.state = state' ─┴─▶ view = viewFor(state', 'player')
+                                      ─▶ render.playEvents(events, view) ─▶ ui.render(view)
 ```
 
-The enemy turn runs the same way: `ai.planTurn(state)` returns commands, and the controller applies and animates them one by one.
+The view and the HUD only ever see `viewFor(state, 'player')`: enemies the player can't see are not in it (GDD §4.7). `applyCommand` updates both sides' last known enemy positions (`state.intel`) and the battle status after every command.
+
+The enemy turn runs the same way: `ai.planTurn(state)` returns commands, and the controller applies and animates them one by one. The AI plans with the full state but only _uses_ what its side sees or remembers (`visibleEnemyIds`, `state.intel`), so it is fair.
 
 ## Source map
 
@@ -50,19 +53,21 @@ src/
     commands/           # Command & GameEvent types, applyCommand dispatcher + handlers
     rules/budget.ts     # MP/AP formulas, wound/load penalties, turn refresh
     rules/pathfinding.ts# Dijkstra in half-MP units, planMove
-    scenario.ts         # deterministic test skirmish (map generation + units)
+    rules/visibility.ts # line of sight, sight range, visibleTiles, intel, viewFor
+    rules/combat.ts     # cover, hit/crit chance, damage, previewAttack, labels, bandage cost
+    scenario.ts         # scenarios: generated skirmish, fixed duel, registry (SCENARIOS)
     serialization.ts    # save/load with version check
-  ai/simpleAi.ts        # M0 AI: walk towards the nearest opponent
+  ai/simpleAi.ts        # fair utility AI: guard, move to cover with a shot, attack, reload, bandage
   app/
-    controller.ts       # tap flow, selection, preview, dispatch, enemy turn, autosave
+    controller.ts       # tap flow, selection, move/attack preview, dispatch, enemy turn, autosave
     input.ts            # pointer/touch: tap, drag-pan, pinch/wheel zoom, hover
     persistence.ts      # localStorage autosave
     debugApi.ts         # window.__rbg (read-only) for e2e tests
   render/
-    gameView.ts         # scene, terrain, units, highlights, animations, picking
+    gameView.ts         # scene, terrain, fog, units, health bars, highlights, animations, picking
     isoCamera.ts        # orthographic iso camera with 90° rotation and zoom
     palette.ts          # placeholder colours
-  ui/hud.ts, styles.css # HUD overlay (data-testid on every control)
+  ui/hud.ts, styles.css # HUD overlay: squad bar, unit panel, attack panel, end overlay (data-testid on every control)
 tests/helpers.ts        # unit-test builders: makeMap, makeUnit, makeState
 e2e/                    # Playwright specs + helpers
 scripts/serve.mjs       # zero-dependency static server (release zip, serve:dist)
@@ -91,4 +96,4 @@ release-files/          # start scripts + README copied into the release zip
 
 1. **Hotseat:** two human sides on one device. The controller would run `planTurn` only for AI sides.
 2. **Async online:** a server stores state + command log and validates each command with the same `core/`.
-3. Each client receives `viewFor(state, side)` (not built yet) so it never learns what fog of war hides.
+3. Each client receives `viewFor(state, side)` (built in M1) so it never learns what fog of war hides. Still to hide for online play: the RNG state (it would let a client predict rolls).
