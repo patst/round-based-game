@@ -133,6 +133,22 @@ Selling supplies for real money makes the game pay-to-win: supplies buy weapons 
 With no counterattacks, no loss and no turn limit, the strategic layer is mostly a free choice of the next fight. Wages are the only pressure. That is fine for a relaxed hobby game, but the map may feel static.
 **Suggestion:** enemy garrisons get slowly stronger (GDD §3.5), and counterattacks come back as an option in a later milestone.
 
+### I-22 — Two snap shots beat one aimed shot _(partly resolved 2026-12-04: aimed shots get a bigger hit bonus, Q22)_
+
+With 4 AP, a bow can fire two snap shots (2 AP each) or one aimed shot (3 AP, +15 %). Two snaps at 55 % give about 1.1 expected hits; one aimed shot gives 0.7. Aiming is only worth it for a head or leg shot, so the decision is less interesting than intended (pillar 1).
+**Decision (Q22):** aimed shots get a bigger hit bonus: +30 % instead of +15 % [Proposed number].
+**Remaining risk:** on open ground two snap shots still give slightly more expected damage (2 × 55 % ≈ 1.1 hits vs 85 % for one aimed shot). Aiming now wins against targets in cover (2 × 35 % vs 65 %) and makes head and leg shots worth it. Check in a playtest whether that is enough; if not, the second shot in a turn could get −15 %.
+
+### I-23 — Guarding enemies make battles slow _(found in M1)_
+
+Enemies hold their position until they see a soldier (fair fog, GDD §4.7). Together with low hit chances against cover, an AI-vs-AI simulation of the skirmish takes about 25–30 rounds, which is longer than the 10–20 minutes of pillar 3.
+**Suggestion:** enemies hear attacks nearby and share alerts; some enemies patrol. Tune hit chances after the first playtest.
+
+### I-24 — Hidden enemies block movement _(found in M1)_
+
+A move through a tile with an enemy the player can't see is rejected, which reveals that something is there.
+**Suggestion:** a move stops when an enemy comes into view (an "interrupt"), as in most tactics games. Planned after M1.
+
 ---
 
 ## Open questions
@@ -152,6 +168,8 @@ _No open questions right now. Every gameplay rule marked [Proposed] in the GDD s
 | Q8b | What does a level up give?                           | One trait per level (levels 1–5, no starting trait); attributes grow through use                                         | 2026-12-03 |
 | Q12 | Saving                                               | Autosave at the start of each player turn                                                                                | 2026-12-03 |
 | Q13 | Height levels?                                       | Later, not in Milestone 1                                                                                                | 2026-12-03 |
+| Q22 | How do aimed shots compare with two snap shots?      | Aimed shots get a bigger hit bonus (+30 % instead of +15 %, number proposed)                                             | 2026-12-04 |
+| Q23 | Does auto-duck cost more than 1 MP?                  | No: a soldier who auto-ducked may stand up for free at the start of their next turn                                      | 2026-12-04 |
 | Q14 | Distribution                                         | Private hobby for now; website/PWA                                                                                       | 2026-12-03 |
 | Q21 | Facing                                               | Draft accepted, plus choosing the direction at the end of a move                                                         | 2026-12-03 |
 | Q1  | How does time pass on the sector map?                | Turn-based                                                                                                               | 2026-12-03 |

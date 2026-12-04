@@ -1,11 +1,27 @@
-import type { Coord, Facing, GameState, SideId, Stance } from '../types';
+import type {
+  BodyPart,
+  Coord,
+  Facing,
+  GameState,
+  GameStatus,
+  SideId,
+  Stance,
+  WeaponId,
+} from '../types';
 
 /**
  * Commands: the ONLY way to change GameState (ADR-0003).
  * Every command names the side that issues it, so a future server can check
  * that a client only commands its own units (multiplayer, GDD §1.3).
  */
-export type Command = MoveCommand | FaceCommand | SetStanceCommand | EndTurnCommand;
+export type Command =
+  | MoveCommand
+  | FaceCommand
+  | SetStanceCommand
+  | AttackCommand
+  | ReloadCommand
+  | BandageCommand
+  | EndTurnCommand;
 
 export interface MoveCommand {
   type: 'move';
@@ -29,6 +45,31 @@ export interface SetStanceCommand {
   stance: Stance;
 }
 
+/** GDD §4.4, combat.md: snap (2 AP) or aimed (3 AP, choose a body part) attack. */
+export interface AttackCommand {
+  type: 'attack';
+  side: SideId;
+  unitId: string;
+  targetId: string;
+  aimed: boolean;
+  bodyPart?: BodyPart;
+}
+
+/** GDD §4.4: reload a weapon that needs it (crossbow, 2 AP). */
+export interface ReloadCommand {
+  type: 'reload';
+  side: SideId;
+  unitId: string;
+}
+
+/** GDD §5.5: stop the bleeding of the unit itself or an adjacent ally. */
+export interface BandageCommand {
+  type: 'bandage';
+  side: SideId;
+  unitId: string;
+  targetId: string;
+}
+
 export interface EndTurnCommand {
   type: 'endTurn';
   side: SideId;
@@ -39,16 +80,41 @@ export type GameEvent =
   | { type: 'unitMoved'; unitId: string; path: Coord[]; cost: number }
   | { type: 'unitFaced'; unitId: string; facing: Facing; cost: number }
   | { type: 'stanceChanged'; unitId: string; stance: Stance; cost: number }
+  | { type: 'autoDucked'; unitId: string }
+  | {
+      type: 'attacked';
+      unitId: string;
+      targetId: string;
+      weapon: WeaponId;
+      aimed: boolean;
+      chance: number;
+      hit: boolean;
+      bodyPart: BodyPart | null;
+      critical: boolean;
+      damage: number;
+      cost: number;
+    }
+  | { type: 'bled'; unitId: string; damage: number }
+  | { type: 'unitDowned'; unitId: string }
+  | { type: 'reloaded'; unitId: string; cost: number }
+  | { type: 'bandaged'; unitId: string; targetId: string; cost: number }
   | { type: 'turnEnded'; side: SideId }
-  | { type: 'turnStarted'; side: SideId; number: number };
+  | { type: 'turnStarted'; side: SideId; number: number }
+  | { type: 'battleEnded'; status: Exclude<GameStatus, 'playing'> };
 
 export type RejectReason =
   | 'gameOver'
   | 'notYourTurn'
   | 'unknownUnit'
   | 'notYourUnit'
+  | 'downed'
   | 'unreachable'
   | 'notEnoughMp'
+  | 'notEnoughAp'
+  | 'invalidTarget'
+  | 'outOfRange'
+  | 'noLineOfSight'
+  | 'notLoaded'
   | 'noChange';
 
 export type CommandResult =

@@ -1,5 +1,5 @@
 import './ui/styles.css';
-import { createSkirmish } from './core';
+import { SCENARIOS, isScenarioId, type GameState, type ScenarioId } from './core';
 import { GameController } from './app/controller';
 import { installDebugApi } from './app/debugApi';
 import { attachInput } from './app/input';
@@ -9,21 +9,28 @@ import { Hud } from './ui/hud';
 
 /**
  * Entry point. URL parameters:
- *   ?seed=123   start a new game with a fixed seed (ignores the save)
- *   ?fresh      ignore and delete the save
+ *   ?seed=123         start a new game with a fixed seed (ignores the save)
+ *   ?scenario=duel    start a scenario (skirmish | duel; ignores the save)
+ *   ?fresh            ignore and delete the save
  */
 function newSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
 }
 
-function initialState() {
-  const params = new URLSearchParams(window.location.search);
+const params = new URLSearchParams(window.location.search);
+const scenarioParam = params.get('scenario') ?? '';
+const scenario: ScenarioId = isScenarioId(scenarioParam) ? scenarioParam : 'skirmish';
+
+function newBattle(seed: number = newSeed()): GameState {
+  return SCENARIOS[scenario](seed);
+}
+
+function initialState(): GameState {
   const seedParam = params.get('seed');
-  if (seedParam !== null && Number.isFinite(Number(seedParam))) {
-    return createSkirmish(Number(seedParam));
-  }
+  const seed = seedParam !== null && Number.isFinite(Number(seedParam)) ? Number(seedParam) : null;
+  if (seed !== null || params.has('scenario')) return newBattle(seed ?? newSeed());
   if (params.has('fresh')) clearSave();
-  return loadGame() ?? createSkirmish(newSeed());
+  return loadGame() ?? newBattle();
 }
 
 function boot(): void {
@@ -31,7 +38,7 @@ function boot(): void {
   const hudRoot = document.querySelector<HTMLElement>('#hud');
   if (!canvas || !hudRoot) throw new Error('Missing #game-canvas or #hud element.');
 
-  const view = new GameView(canvas);
+  const view = new GameView(canvas, (f) => hud.floatText(f.x, f.y, f.text, f.kind));
   // The HUD's actions call the controller, which is created right after (closures run later).
   const hud = new Hud(hudRoot, {
     endTurn: () => void controller.endTurn(),
@@ -40,9 +47,15 @@ function boot(): void {
     toggleStance: () => controller.toggleStance(),
     newGame: () => {
       clearSave();
-      controller.start(createSkirmish(newSeed()));
+      controller.start(newBattle());
     },
     cancel: () => controller.cancel(),
+    selectUnit: (id) => controller.selectUnit(id),
+    setAimed: (aimed) => controller.setAimed(aimed),
+    setBodyPart: (part) => controller.setBodyPart(part),
+    attack: () => void controller.attack(),
+    bandage: () => controller.bandage(),
+    reload: () => controller.reload(),
   });
   const controller = new GameController(view, hud);
 
