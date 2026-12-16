@@ -7,6 +7,8 @@ Conquer the sectors of a map, one tactical battle at a time, with a squad that g
 
 ## Play it
 
+**In the browser:** https://patst.github.io/round-based-game/ (latest `main`, phone or PC). Every pull request gets its own preview link in a PR comment.
+
 **From a release (no setup):** download the zip from the latest GitHub release (`latest-main` or a `vX.Y.Z` tag), unpack it and run `start.sh` (Linux/macOS) or `start.bat` (Windows). Needs Node.js 20+.
 
 **From source:**

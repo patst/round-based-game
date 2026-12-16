@@ -1,0 +1,43 @@
+name: PR preview
+
+# Deploys each pull request to gh-pages under pr-preview/pr-<number>/ and
+# removes it when the PR is closed (ADR-0006). Pull requests from forks are
+# skipped: their token can't push to this repository.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+
+concurrency:
+  group: pr-preview-${{ github.event.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  preview:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        if: github.event.action != 'closed'
+        with:
+          node-version: 22
+          cache: npm
+      - if: github.event.action != 'closed'
+        run: npm ci
+      - name: Build
+        if: github.event.action != 'closed'
+        env:
+          PR: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: APP_VERSION="$(node -p "require('./package.json').version")-pr${PR}.${HEAD_SHA::7}" npm run build
+      - uses: rossjrw/pr-preview-action@v1
+        with:
+          source-dir: dist
+          preview-branch: gh-pages
+          umbrella-dir: pr-preview
+          action: auto
