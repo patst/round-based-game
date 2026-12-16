@@ -11,5 +11,6 @@ export * from './rules/budget';
 export * from './rules/pathfinding';
 export * from './rules/visibility';
 export * from './rules/combat';
+export * from './rules/threat';
 export * from './scenario';
 export * from './serialization';

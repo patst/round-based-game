@@ -17,6 +17,12 @@ export const PALETTE = {
   target: 0xff9a3c,
   look: 0xb98cff,
   attackable: 0xff4d4d,
+  /** Threat preview (GDD §6): lines and badges of enemies that can attack a tile. */
+  threat: 0xff3b3b,
+  /** Threat preview: the soldier's own targets from a tile. */
+  ownTarget: 0x5ad1ff,
+  /** Cover shield icon in threat badges. */
+  cover: 0xd9c27a,
   downed: 0x6b6f78,
   hpBack: 0x1a1d24,
   hpGood: 0x4cc46a,

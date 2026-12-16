@@ -136,4 +136,30 @@ test.describe('M1: combat', () => {
     expect(standing.units.p1!.mp).toBe(treated.units.p1!.mp);
     await expect(page.getByTestId('stance')).toHaveText('Duck');
   });
+  test('selecting a soldier shows who can hit her; the move preview adds own targets (GDD §6)', async ({
+    page,
+  }, testInfo) => {
+    const errors = collectPageErrors(page);
+    await startGame(page, 1, 'duel');
+    const preview = () => page.evaluate(() => window.__rbg!.threatPreview());
+
+    // Mira is selected at the start: the deserter (visible, in range) threatens her tile.
+    const atStart = await preview();
+    expect(atStart?.to).toEqual({ x: 2, y: 4 });
+    expect(atStart?.threats.map((t) => [t.enemyId, t.seen])).toEqual([['e1', true]]);
+    expect(atStart?.targets).toEqual([]);
+
+    // First tap on a tile previews the move: threat at the destination plus Mira's own target.
+    await tapTile(page, testInfo, { x: 3, y: 2 });
+    const atDestination = await preview();
+    expect(atDestination?.to).toEqual({ x: 3, y: 2 });
+    expect(atDestination?.threats.map((t) => t.enemyId)).toEqual(['e1']);
+    expect(atDestination?.targets.map((t) => t.enemyId)).toEqual(['e1']);
+
+    // Confirming the move shows the threat where she now stands.
+    await tapTile(page, testInfo, { x: 3, y: 2 });
+    await waitIdle(page);
+    expect((await preview())?.to).toEqual({ x: 3, y: 2 });
+    expect(errors).toEqual([]);
+  });
 });

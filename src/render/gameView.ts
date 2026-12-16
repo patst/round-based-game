@@ -9,6 +9,7 @@ import {
 } from '../core';
 import { IsoCamera } from './isoCamera';
 import { PALETTE } from './palette';
+import { ThreatLayer, type ThreatOverlay } from './threatLayer';
 
 /**
  * The three.js view. It READS game state and ANIMATES events; it never changes state (ADR-0003).
@@ -77,6 +78,7 @@ export class GameView {
   private floor: THREE.InstancedMesh | null = null;
   private floorColors: number[] = [];
   private highlightMesh: THREE.InstancedMesh | null = null;
+  private readonly threats = new ThreatLayer();
   private readonly projectile: THREE.Mesh;
   private readonly units = new Map<string, UnitVisual>();
   private readonly animations: Animation[] = [];
@@ -104,6 +106,7 @@ export class GameView {
     );
     this.projectile.visible = false;
     this.scene.add(this.projectile);
+    this.scene.add(this.threats.group);
 
     const resize = () => this.resize();
     new ResizeObserver(resize).observe(canvas);
@@ -184,6 +187,12 @@ export class GameView {
     mesh.count = count;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    this.requestRender();
+  }
+
+  /** Threat preview (GDD §6, Q24–Q26); `null` hides it. */
+  setThreats(overlay: ThreatOverlay | null): void {
+    this.threats.set(overlay);
     this.requestRender();
   }
 

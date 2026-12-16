@@ -12,6 +12,8 @@ import {
   previewAttack,
   reachableTiles,
   sameCoord,
+  targetsFrom,
+  threatsAt,
   unitAt,
   viewFor,
   visibleTiles,
@@ -23,6 +25,7 @@ import {
   type Unit,
 } from '../core';
 import type { GameView } from '../render/gameView';
+import type { ThreatOverlay } from '../render/threatLayer';
 import type { AttackPanelView, Hud } from '../ui/hud';
 import { clearSave, saveGame } from './persistence';
 
@@ -45,6 +48,8 @@ export class GameController {
   attackAimed = false;
   attackPart: BodyPart = 'torso';
   private hoverTarget: Coord | null = null;
+  /** What the threat preview shows now (GDD §6); read by the debug API. */
+  threatOverlay: ThreatOverlay | null = null;
   lookMode = false;
   busy = false;
   private panAnchor: THREE.Vector3 | null = null;
@@ -441,18 +446,21 @@ export class GameController {
     const unit = this.selected;
     if (!unit || !this.canCommand) {
       this.gameView.setHighlights({});
+      this.setThreats(null);
       return;
     }
     if (this.lookMode) {
       this.gameView.setHighlights({
         look: DIRECTIONS.map((d) => ({ x: unit.pos.x + d.x, y: unit.pos.y + d.y })),
       });
+      this.setThreats(this.threatOverlayFor(unit, unit.pos, unit.mp, false));
       return;
     }
     const attackTarget = this.attackTargetId ? this.view.units[this.attackTargetId] : undefined;
     const attackable = this.attackableEnemies(unit);
     if (attackTarget) {
       this.gameView.setHighlights({ attackable, target: attackTarget.pos });
+      this.setThreats(this.threatOverlayFor(unit, unit.pos, unit.mp, false));
       return;
     }
     const reach = reachableTiles(this.view, unit);
@@ -467,6 +475,30 @@ export class GameController {
       target: this.pendingTarget,
       attackable,
     });
+    // GDD §6 (Q25, Q26): threat where the soldier stands, or at the previewed destination.
+    this.setThreats(
+      preview
+        ? this.threatOverlayFor(unit, preview.target, unit.mp - preview.plan.cost, true)
+        : this.threatOverlayFor(unit, unit.pos, unit.mp, false),
+    );
+  }
+
+  private threatOverlayFor(
+    unit: Unit,
+    at: Coord,
+    mpLeft: number,
+    withTargets: boolean,
+  ): ThreatOverlay {
+    return {
+      to: at,
+      threats: threatsAt(this.view, unit.id, at, mpLeft),
+      targets: withTargets ? targetsFrom(this.view, unit.id, at, mpLeft) : [],
+    };
+  }
+
+  private setThreats(overlay: ThreatOverlay | null): void {
+    this.threatOverlay = overlay;
+    this.gameView.setThreats(overlay);
   }
 
   refresh(): void {
