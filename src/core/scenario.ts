@@ -17,7 +17,7 @@ import type {
 
 /**
  * Battle scenarios. Deterministic for a given seed (ADR-0003).
- * - skirmish: generated 18×18 map, 2 soldiers vs 3 bandits (M1 vertical slice, GDD §8)
+ * - skirmish: generated 22×22 map (Q30), 2 soldiers vs 3 bandits (M1 vertical slice, GDD §8)
  * - duel: small fixed map, 1 vs 1 wounded deserter, visible from the start (tests, quick checks)
  */
 
@@ -38,14 +38,17 @@ export interface UnitSpec {
   hp?: number;
 }
 
+/** Q30: skirmish maps are 22×22 so that distances matter. */
+const SKIRMISH_SIZE = 22;
+
 const PLAYER_SPAWNS: Coord[] = [
-  { x: 2, y: 15 },
-  { x: 3, y: 14 },
+  { x: 2, y: 19 },
+  { x: 3, y: 18 },
 ];
 const ENEMY_SPAWNS: Coord[] = [
-  { x: 15, y: 2 },
-  { x: 15, y: 5 },
-  { x: 12, y: 2 },
+  { x: 19, y: 2 },
+  { x: 19, y: 5 },
+  { x: 16, y: 2 },
 ];
 
 function attrs(partial: Partial<Attributes>): Attributes {
@@ -122,8 +125,13 @@ function generateMap(rng: RngCursor, width: number, height: number): MapData {
       tiles[c.y * width + c.x]!.kind = kind;
   };
 
+  // Obstacle counts were tuned on 18×18; scale them with the area (Q30).
+  const scale = (width * height) / (18 * 18);
+  const count = (min: number, max: number) =>
+    rng.int(Math.round(min * scale), Math.round(max * scale));
+
   // Rough patches (bushes, mud).
-  const patches = rng.int(4, 7);
+  const patches = count(4, 7);
   for (let i = 0; i < patches; i++) {
     const cx = rng.int(1, width - 2);
     const cy = rng.int(1, height - 2);
@@ -135,7 +143,7 @@ function generateMap(rng: RngCursor, width: number, height: number): MapData {
   }
 
   // Crates and low walls: half cover (M1).
-  const crates = rng.int(7, 10);
+  const crates = count(7, 10);
   for (let i = 0; i < crates; i++) {
     const cx = rng.int(1, width - 2);
     const cy = rng.int(1, height - 2);
@@ -145,7 +153,7 @@ function generateMap(rng: RngCursor, width: number, height: number): MapData {
   }
 
   // Short wall segments (ruins).
-  const walls = rng.int(5, 8);
+  const walls = count(5, 8);
   for (let i = 0; i < walls; i++) {
     const horizontal = rng.float() < 0.5;
     const length = rng.int(2, 4);
@@ -227,8 +235,8 @@ export function buildBattle(map: MapData, specs: UnitSpec[], rng: GameState['rng
 }
 
 export function createSkirmish(seed: number, options: SkirmishOptions = {}): GameState {
-  const width = options.width ?? 18;
-  const height = options.height ?? 18;
+  const width = options.width ?? SKIRMISH_SIZE;
+  const height = options.height ?? SKIRMISH_SIZE;
   const rng = new RngCursor(createRng(seed));
 
   let map = generateMap(rng, width, height);

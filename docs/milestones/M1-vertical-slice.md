@@ -9,7 +9,7 @@
 | Area        | Content                                                                                                                                           | Files                                   |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
 | Rules core  | Line of sight, sight range, cover, `viewFor`, last-known enemy positions, attacks, reload, bandage, bleeding, downed, auto-duck, win/lose         | `src/core/rules/`, `src/core/commands/` |
-| Scenarios   | `skirmish` (generated 18×18 map with cover crates, 2 soldiers vs 3 bandits) and `duel` (small fixed map, for tests and quick manual checks)       | `src/core/scenario.ts`                  |
+| Scenarios   | `skirmish` (generated 22×22 map with cover crates (Q30), 2 soldiers vs 3 bandits) and `duel` (small fixed map, for tests and quick manual checks) | `src/core/scenario.ts`                  |
 | AI          | Fair utility AI: only uses what its side sees or saw; moves to tiles with a shot and cover, attacks, reloads, bandages, guards until it spots you | `src/ai/`                               |
 | Rendering   | Cover crates, fog (tiles out of sight darkened, unseen enemies hidden), health bars with bleeding marker, projectiles, downed units lie down      | `src/render/`                           |
 | HUD         | Squad bar (portraits with HP and bleeding), attack panel (snap/aimed, body part, label + gauge, numbers toggle), Bandage, Reload, end overlay     | `src/ui/`                               |
@@ -38,7 +38,7 @@ References are to `docs/design/game-design.md` (GDD) and `docs/design/combat.md`
 
 - **Cost:** snap attack 2 AP, aimed attack 3 AP (also for melee). Only aimed attacks choose a body part; snap attacks hit a random part (torso 70 %, legs 20 %, head 10 %).
 - **Range:** melee weapons reach adjacent tiles (diagonals too). Ranged weapons have an effective range and a maximum range.
-- **Hit chance, ranged** = 30 + marksmanship / 2 + weapon accuracy + 30 if aimed (Q22) − 5 per tile beyond effective range − cover (half 20, full 40) − 10 if the target is ducked − target agility / 10 − 5 per wound step of the attacker (each 25 % HP lost) − body part (head 25, legs 10), clamped to 5–95 %.
+- **Hit chance, ranged** = 30 + marksmanship / 2 + weapon accuracy + 30 if aimed (Q22) − 10 per tile beyond effective range (Q29) − cover (half 20, full 40) − 10 if the target is ducked − target agility / 10 − 5 per wound step of the attacker (each 25 % HP lost) − body part (head 25, legs 10), clamped to 5–95 %.
 - **Hit chance, melee** = 40 + strength / 4 + agility / 4 + weapon accuracy + 30 if aimed − target agility / 10 − attacker wound penalty − body part, clamped to 5–95 %. No range, cover or stance modifiers.
 - **Critical chance** = 5 + marksmanship / 20 (melee: strength / 20) + 10 on a head hit + 10 from the flank / + 20 from behind. Flank and behind come from the target's facing: the direction to the attacker is 2 steps (of 8) away from the facing → flank, 3–4 steps → behind.
 - **Damage** = weapon roll (+ (strength − 50) / 10 for melee weapons, never below 0) × body part (head 1.5, torso 1, legs 0.75) × 1.5 on a critical, then reduced by armor % minus armor piercing (never below 0 %), rounded, at least 1.
@@ -67,7 +67,7 @@ A simple, fair utility AI in `src/ai/`. Per unit, in unit order:
 2. It bandages itself if it bleeds and is below half HP or has 2+ wounds.
 3. It reloads an unloaded crossbow.
 4. If it knows no enemy, it holds its position (guard).
-5. Otherwise it scores the tiles it can reach: expected damage of the best attack from there (only on enemies it sees from there), plus the cover the tile gives against known enemies, minus a little for MP spent. Melee units score tiles next to a target, and prefer flank and rear tiles. If no tile allows an attack, it moves towards the closest known enemy.
+5. Otherwise it scores the tiles it can reach: expected damage of the best attack from there (only on enemies it sees from there), plus the cover the tile gives against known enemies, minus a little for MP spent. Melee units score tiles next to a target, and prefer flank and rear tiles. If no tile allows an attack, it moves towards the closest known enemy by walking distance (walls count).
 6. It attacks the target with the best expected damage: aimed (torso) when it has 3 AP, otherwise snap. It faces the closest known enemy at the end.
 
 ## Decisions made during M1 (not in the GDD before)
@@ -116,6 +116,7 @@ All **[Proposed]**:
 - **Threat preview (2026-12-16, GDD §6, Q24–Q26):** a selected soldier shows red lines from every known enemy that could attack her tile from where it stands, with a badge over that enemy (hit-chance label, gauge, cover shield). The move preview shows the same for the destination tile, plus a crosshair badge over each enemy she could attack from there. Remembered enemies get a dashed line and an "unknown" badge. Rules: `src/core/rules/threat.ts`; drawing: `src/render/threatLayer.ts`.
 
 - **Interrupted moves (2026-12-16, GDD §4.7, Q27, I-24):** a move stops on the tile where an opposing unit that wasn't in view comes into view, for soldiers and enemies alike. Only the walked part is paid for; the unit can act again. The path is planned with the moving side's knowledge (`viewFor`). The game shows "Spotted!" over the unit. The AI thinks again after an interrupted move (moves at most twice). AI-vs-AI simulation (40 seeds): 18 won, 13 lost, 9 unfinished, about 28 rounds on average (before: 13 / 16 / 11, about 33 rounds).
+- **Range falloff and bigger map (2026-12-16, combat.md C1, Q29–Q31):** the range penalty past a weapon's effective range doubled to −10 % per tile, so long shots are a gamble (Mira's aimed bow shot at 12 tiles: 67 % → 37 %). The skirmish map grew from 18×18 to 22×22; spawns moved to the new corners and the number of rough patches, crates and walls grows with the area. Squad sight stays (Q31): a soldier may still shoot an enemy that only a squad mate sees. The AI now approaches by walking distance (walls count) instead of straight-line distance, because it got stuck behind walls on the bigger map. AI-vs-AI simulation (40 seeds): 21 won, 18 lost, 1 unfinished (main before this change, same run: 18 / 13 / 9).
 - **Easier selection (2026-12-16, GDD §6, Q28):** a tap on a unit's figure or health bar selects it (invisible hit area); an enemy bar next to the squad bar lists the enemies in sight and opens the attack panel; walls and crates in front of a unit become see-through.
 
 ## Suggested next steps

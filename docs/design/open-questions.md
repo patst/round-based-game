@@ -161,6 +161,9 @@ _No open questions right now. Every gameplay rule marked [Proposed] in the GDD s
 
 | #   | Question                                                                             | Answer                                                                                                                   | Date       |
 | --- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| Q29 | Long shots are too easy. What is the main fix?                                       | A steeper range falloff plus bigger maps                                                                                 | 2026-12-16 |
+| Q30 | How big is the skirmish map?                                                         | 22×22 (was 18×18)                                                                                                        | 2026-12-16 |
+| Q31 | Must the shooter see the target themselves?                                          | No: squad sight stays                                                                                                    | 2026-12-16 |
 | Q28 | How can enemies behind obstacles be selected more easily?                            | Tap the figure (not only the tile), an enemy bar in the HUD, and see-through walls/crates in front of units              | 2026-12-16 |
 | Q27 | Do interrupted moves (stop when an enemy comes into view) apply to the enemy AI too? | Yes, both sides                                                                                                          | 2026-12-16 |
 | Q24 | Threat preview: which enemies count as "can hit"?                                    | Known enemies that could attack the tile from where they stand (no movement)                                             | 2026-12-16 |

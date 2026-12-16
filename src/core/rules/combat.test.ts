@@ -84,9 +84,9 @@ describe('hit chance (combat.md C1)', () => {
     const hurt = { ...shooter, hp: Math.floor(shooter.maxHp / 2) }; // 2 wound steps
     const state = makeState(open, [hurt, target]);
     const p = previewAttack(state, hurt, target, { aimed: false });
-    // 60 − 2 tiles beyond range 6 × 5 − ducked 10 − wounds 2×5 = 30
+    // 60 − 2 tiles beyond range 6 × 10 (Q29) − ducked 10 − wounds 2×5 = 20
     expect(p.targetWillDuck).toBe(true);
-    expect(p.hitChance).toBe(30);
+    expect(p.hitChance).toBe(20);
     expect(hitLabel(p.hitChance)).toBe('unlikely');
   });
 
