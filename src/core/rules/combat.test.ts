@@ -3,6 +3,7 @@ import { makeAttributes, makeMap, makeState, makeUnit } from '../../../tests/hel
 import {
   attackAngle,
   attackBlock,
+  attackHint,
   bandageApCost,
   coverAgainst,
   critChance,
@@ -225,5 +226,25 @@ describe('bandage cost (GDD §5.5)', () => {
     expect(bandageApCost(medic, novice)).toBe(1);
     expect(bandageApCost(medic, medic)).toBe(2);
     expect(bandageApCost(novice, novice)).toBe(3);
+  });
+});
+
+describe('attack hint (combat.md C9 panel)', () => {
+  const cross = (ap: number, loaded = false) =>
+    makeUnit({ id: 'b', weapon: 'crossbow', loaded, ap });
+  const blocked = (b: Parameters<typeof attackHint>[1]['blocked']) => ({ blocked: b, apCost: 2 });
+
+  it('explains a missing reload together with the AP left', () => {
+    expect(attackHint(cross(0), blocked('notLoaded'))).toBe('noApLeft');
+    expect(attackHint(cross(1), blocked('notLoaded'))).toBe('tooFewApToReload');
+    expect(attackHint(cross(3), blocked('notLoaded'))).toBe('reloadThenTooFewAp');
+    expect(attackHint(cross(4), blocked('notLoaded'))).toBe('notLoaded');
+  });
+
+  it('says "no AP left" at 0 AP and passes other reasons through', () => {
+    expect(attackHint(cross(0, true), blocked('notEnoughAp'))).toBe('noApLeft');
+    expect(attackHint(cross(1, true), blocked('notEnoughAp'))).toBe('notEnoughAp');
+    expect(attackHint(cross(4, true), blocked('outOfRange'))).toBe('outOfRange');
+    expect(attackHint(cross(4, true), blocked(null))).toBeNull();
   });
 });

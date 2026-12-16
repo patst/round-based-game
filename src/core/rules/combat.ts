@@ -269,6 +269,29 @@ export function previewAttack(
   };
 }
 
+/**
+ * Why an attack can't be made, in more detail than `AttackBlock` (combat.md C9 panel hint):
+ * a missing reload is reported together with whether the AP are enough to reload and attack.
+ */
+export type AttackHint = AttackBlock | 'noApLeft' | 'tooFewApToReload' | 'reloadThenTooFewAp';
+
+export function attackHint(
+  attacker: Unit,
+  preview: Pick<AttackPreview, 'blocked' | 'apCost'>,
+): AttackHint | null {
+  const blocked = preview.blocked;
+  if (!blocked) return null;
+  if (blocked === 'notLoaded') {
+    const reload = weaponOf(attacker).reloadAp;
+    if (attacker.ap === 0) return 'noApLeft';
+    if (attacker.ap < reload) return 'tooFewApToReload';
+    if (attacker.ap < reload + preview.apCost) return 'reloadThenTooFewAp';
+    return 'notLoaded';
+  }
+  if (blocked === 'notEnoughAp' && attacker.ap === 0) return 'noApLeft';
+  return blocked;
+}
+
 /** combat.md C9: hit chance label. */
 export function hitLabel(chance: number): string {
   if (chance >= 85) return 'almost certain';
