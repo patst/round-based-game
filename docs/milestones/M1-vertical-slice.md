@@ -57,7 +57,7 @@ References are to `docs/design/game-design.md` (GDD) and `docs/design/combat.md`
 ### Win and lose (GDD §4.8)
 
 - **Won** when every enemy is downed. **Lost** when every soldier is downed. The game emits `battleEnded`, rejects further commands and shows a Victory/Defeat overlay with a New game button.
-- Fleeing and retreating from a map edge come later.
+- Fleeing and retreating from a map edge come later. _(Enemies retreat and flee since 2026-12-16, see below; the player's retreat still comes later.)_
 
 ### AI (GDD §4.9)
 
@@ -104,7 +104,7 @@ All **[Proposed]**:
 - Placeholder meshes (no CC0 models yet), no sound.
 - Projectiles are simple spheres; no hit/death animations beyond falling over.
 - No overwatch, no items or crates, no medic kits, no auto-duck toggle.
-- AI doesn't flank on purpose, retreat, or coordinate.
+- AI doesn't coordinate. _(Flanking brutes and retreating enemies since 2026-12-16, see below.)_
 
 ## Decisions after the first review (2026-12-04)
 
@@ -118,6 +118,7 @@ All **[Proposed]**:
 - **Interrupted moves (2026-12-16, GDD §4.7, Q27, I-24):** a move stops on the tile where an opposing unit that wasn't in view comes into view, for soldiers and enemies alike. Only the walked part is paid for; the unit can act again. The path is planned with the moving side's knowledge (`viewFor`). The game shows "Spotted!" over the unit. The AI thinks again after an interrupted move (moves at most twice). AI-vs-AI simulation (40 seeds): 18 won, 13 lost, 9 unfinished, about 28 rounds on average (before: 13 / 16 / 11, about 33 rounds).
 - **Range falloff and bigger map (2026-12-16, combat.md C1, Q29–Q31):** the range penalty past a weapon's effective range doubled to −10 % per tile, so long shots are a gamble (Mira's aimed bow shot at 12 tiles: 67 % → 37 %). The skirmish map grew from 18×18 to 22×22; spawns moved to the new corners and the number of rough patches, crates and walls grows with the area. Squad sight stays (Q31): a soldier may still shoot an enemy that only a squad mate sees. The AI now approaches by walking distance (walls count) instead of straight-line distance, because it got stuck behind walls on the bigger map. AI-vs-AI simulation (40 seeds): 21 won, 18 lost, 1 unfinished (main before this change, same run: 18 / 13 / 9).
 - **Terrain explained, Turn (2026-12-16, GDD §6, Q32, Q33):** the move preview names rough ground when the path crosses it ("Rough ground: 2 MP per step"); a tap on a crate, wall or out-of-reach tile says what it is; rough tiles carry low bushes; a **?** button opens a legend of tiles, highlights and markers (`src/ui/legend.ts`, texts in `src/ui/terrainText.ts`). The **Look** button is now **Turn**; its mode text says that attacks from the side or behind crit more often. Threat badges get a red **side**/**back** tag (`Threat.angle`); for the move preview the soldier faces the way of the last step.
+- **Enemy roles and retreat (2026-12-16, GDD §4.8, §4.9, Q34–Q36):** the AI now plays by role: brutes (melee) prefer tiles beside or behind a soldier and pick on the most wounded one; archers (ranged) avoid tiles within 2 tiles of a soldier and fall back from them. A unit at or below 1/3 of its max HP retreats to a map edge (away from known enemies, by walking distance), still shooting when it can, and flees there with the new `flee` command (1 MP on an edge tile). A fled unit is removed from the state and from both sides' memory; the player wins when no enemy is left standing. The duel's deserter holds its ground (`holdsGround`), so the duel stays a fight. The view floats "Fled!". AI-vs-AI simulation (40 seeds, soldiers holding their ground): 19 won, 17 lost, 4 unfinished; 9 enemies fled (main before this change: 21 / 18 / 1). Unfinished battles: both sides lost track of each other and guard; a "search" behaviour is a later step.
 - **Easier selection (2026-12-16, GDD §6, Q28):** a tap on a unit's figure or health bar selects it (invisible hit area); an enemy bar next to the squad bar lists the enemies in sight and opens the attack panel; walls and crates in front of a unit become see-through.
 
 ## Suggested next steps

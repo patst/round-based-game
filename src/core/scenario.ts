@@ -36,6 +36,8 @@ export interface UnitSpec {
   weapon: WeaponId;
   /** Start with fewer HP than max (e.g. an already wounded unit). */
   hp?: number;
+  /** GDD §4.9: never retreats. */
+  holdsGround?: boolean;
 }
 
 /** Q30: skirmish maps are 22×22 so that distances matter. */
@@ -213,6 +215,7 @@ export function createUnit(spec: UnitSpec): Unit {
     downed: false,
     autoDuckUsed: false,
     freeStandUp: false,
+    ...(spec.holdsGround ? { holdsGround: true } : {}),
   };
   return { ...unit, mp: baseMovementPoints(unit), ap: baseActionPoints() };
 }
@@ -295,6 +298,8 @@ export function createDuel(seed: number): GameState {
         attributes: attrs({ agility: 30, health: 30, marksmanship: 40 }),
         weapon: 'shortBow',
         hp: 4,
+        // Cornered: fights to the end, so the duel stays a fight (GDD §4.9).
+        holdsGround: true,
       },
     ],
     createRng(seed),

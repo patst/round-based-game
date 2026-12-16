@@ -93,6 +93,8 @@ export interface Unit {
   autoDuckUsed: boolean;
   /** Auto-ducked during the last enemy turn: standing up is free this turn (combat.md C8, Q23). */
   freeStandUp: boolean;
+  /** GDD §4.9 (Q35): never retreats, e.g. a cornered deserter. Missing = may retreat. */
+  holdsGround?: boolean;
 }
 
 export interface TurnState {

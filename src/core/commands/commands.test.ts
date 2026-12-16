@@ -281,3 +281,47 @@ describe('endTurn command (GDD §4.2, §4.3.2)', () => {
     expect(result.state.units.p1!.ap).toBe(4);
   });
 });
+
+describe('flee command (GDD §4.8, Q36)', () => {
+  const map = makeMap(['......', '......', '......', '......']);
+  const enemyTurn = { turn: { number: 1, side: 'enemy' as const } };
+
+  it('a unit on an edge tile leaves the battle for 1 MP and is forgotten by both sides', () => {
+    const mira = makeUnit({ id: 'p1', pos: { x: 2, y: 1 } });
+    const runner = makeUnit({ id: 'e1', side: 'enemy', pos: { x: 5, y: 1 }, mp: 1, hp: 5 });
+    const other = makeUnit({ id: 'e2', side: 'enemy', pos: { x: 4, y: 2 }, mp: 4 });
+    const state = makeState(map, [mira, runner, other], {
+      ...enemyTurn,
+      intel: { player: { e1: { x: 5, y: 1 }, e2: { x: 4, y: 2 } }, enemy: { p1: { x: 2, y: 1 } } },
+    });
+    const result = applyCommand(state, { type: 'flee', side: 'enemy', unitId: 'e1' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.events).toEqual([{ type: 'unitFled', unitId: 'e1', pos: { x: 5, y: 1 } }]);
+    expect(result.state.units.e1).toBeUndefined();
+    expect(result.state.unitOrder).toEqual(['p1', 'e2']);
+    expect(result.state.intel.player.e1).toBeUndefined();
+    expect(result.state.status).toBe('playing');
+  });
+
+  it('needs an edge tile and 1 MP', () => {
+    const inside = makeUnit({ id: 'e1', side: 'enemy', pos: { x: 3, y: 1 }, mp: 4 });
+    const tired = makeUnit({ id: 'e2', side: 'enemy', pos: { x: 0, y: 3 }, mp: 0 });
+    const mira = makeUnit({ id: 'p1', pos: { x: 1, y: 1 } });
+    const state = makeState(map, [mira, inside, tired], enemyTurn);
+    const a = applyCommand(state, { type: 'flee', side: 'enemy', unitId: 'e1' });
+    expect(a.ok || a.reason).toBe('notAtEdge');
+    const b = applyCommand(state, { type: 'flee', side: 'enemy', unitId: 'e2' });
+    expect(b.ok || b.reason).toBe('notEnoughMp');
+  });
+
+  it('the player wins when the last enemy standing flees', () => {
+    const mira = makeUnit({ id: 'p1', pos: { x: 2, y: 1 } });
+    const down = makeUnit({ id: 'e1', side: 'enemy', pos: { x: 3, y: 2 }, downed: true, hp: 0 });
+    const runner = makeUnit({ id: 'e2', side: 'enemy', pos: { x: 5, y: 0 }, mp: 2 });
+    const state = makeState(map, [mira, down, runner], enemyTurn);
+    const result = applyCommand(state, { type: 'flee', side: 'enemy', unitId: 'e2' });
+    expect(result.ok && result.state.status).toBe('won');
+    expect(result.ok && result.events.at(-1)).toEqual({ type: 'battleEnded', status: 'won' });
+  });
+});

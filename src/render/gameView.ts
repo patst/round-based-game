@@ -280,6 +280,16 @@ export class GameView {
           }
           break;
         }
+        case 'unitFled': {
+          // GDD §4.8 (Q36): the unit left the battle at the map edge.
+          const visual = this.visible(event.unitId);
+          if (visual) {
+            this.float(visual, 'Fled!', 'info');
+            await this.wait(PAUSE_AFTER_ATTACK);
+            visual.group.visible = false;
+          }
+          break;
+        }
         case 'bandaged': {
           const visual = this.visible(event.targetId);
           if (visual) this.float(visual, 'Bandaged', 'info');
