@@ -20,6 +20,8 @@ Decisions are also listed in the GDD decision log (§9).
 ## C1 — Hit chance [Decided: factors; Proposed: numbers]
 
 - **[Proposed]** `hit % = base from marksmanship + weapon accuracy + aimed bonus − range penalty − cover − target stance − target dodge − own wound penalty`, clamped to 5–95 %.
+- **Range [Decided, Q29]:** past a weapon's effective range the hit chance falls off steeply, so long shots stay possible but are a gamble and getting close matters. **[Proposed]** −10 % per tile beyond the effective range.
+- **Spotting [Decided, Q31]:** a soldier may shoot an enemy that only a squad mate sees, if the shooter's own line of fire is clear (no extra penalty).
 - For melee, strength and agility replace marksmanship, and range and cover don't apply. **[Proposed]**
 - **[Decided, Q22]** Aimed attacks get a clearly bigger hit bonus than snap attacks, so aiming competes with two snap shots. **[Proposed]** Aimed bonus +30 %.
 - **Stance [Decided]:** a soldier is either **standing** or **ducked**. Ducked: harder to hit and better cover, but moving costs more (GDD §4.4).

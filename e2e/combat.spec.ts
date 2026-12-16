@@ -172,25 +172,52 @@ test.describe('M1: combat', () => {
   });
   test('a move stops when an enemy comes into view (GDD §4.7, Q27)', async ({ page }, testInfo) => {
     const errors = collectPageErrors(page);
-    await startGame(page, 1);
-    const state = await getState(page);
-    const mira = state.units.p1!;
+    await startGame(page, 2);
     const viewport = page.viewportSize()!;
-    // Find a tile on screen whose move the rules core interrupts (computed with the real rules).
+    // The final move must be well inside the map area; approach moves may go closer to the HUD.
+    const onScreen = async (c: Coord, margin: number) => {
+      const p = await page.evaluate((t) => window.__rbg!.tileToScreen(t), c);
+      return (
+        p.x >= viewport.width * 0.1 &&
+        p.x <= viewport.width * 0.9 &&
+        p.y >= viewport.height * (0.25 - margin) &&
+        p.y <= viewport.height * (0.6 + margin)
+      );
+    };
+    // On the 22×22 map (Q30) the enemies are too far for the first move, so Mira walks towards
+    // them turn by turn until a move the rules core interrupts is on screen.
     let pick: { to: Coord; stop: Coord } | null = null;
-    for (const node of Object.values(reachableTiles(viewFor(state, 'player'), mira))) {
-      const result = applyCommand(state, {
-        type: 'move',
-        side: 'player',
-        unitId: 'p1',
-        to: node.pos,
-      });
-      if (!result.ok || !result.events.some((e) => e.type === 'moveInterrupted')) continue;
-      const p = await page.evaluate((c) => window.__rbg!.tileToScreen(c), node.pos);
-      if (p.x < viewport.width * 0.1 || p.x > viewport.width * 0.9) continue;
-      if (p.y < viewport.height * 0.25 || p.y > viewport.height * 0.6) continue;
-      pick = { to: node.pos, stop: result.state.units.p1!.pos };
-      break;
+    for (let turn = 0; turn < 4 && !pick; turn++) {
+      // Selecting Mira from the squad bar centers the camera on her (narrow phone screens).
+      await page.getByTestId('squad-p1').click();
+      await waitIdle(page);
+      const state = await getState(page);
+      const mira = state.units.p1!;
+      const enemy = state.units.e1!.pos;
+      let approach: { to: Coord; dist: number } | null = null;
+      for (const node of Object.values(reachableTiles(viewFor(state, 'player'), mira))) {
+        const result = applyCommand(state, {
+          type: 'move',
+          side: 'player',
+          unitId: 'p1',
+          to: node.pos,
+        });
+        if (!result.ok || (node.pos.x === mira.pos.x && node.pos.y === mira.pos.y)) continue;
+        const interrupted = result.events.some((e) => e.type === 'moveInterrupted');
+        if (!(await onScreen(node.pos, interrupted ? 0 : 0.12))) continue;
+        if (interrupted) {
+          pick = { to: node.pos, stop: result.state.units.p1!.pos };
+          break;
+        }
+        const dist = Math.max(Math.abs(node.pos.x - enemy.x), Math.abs(node.pos.y - enemy.y));
+        if (!approach || dist < approach.dist) approach = { to: node.pos, dist };
+      }
+      if (pick || !approach) break;
+      await tapTile(page, testInfo, approach.to);
+      await tapTile(page, testInfo, approach.to);
+      await waitIdle(page);
+      await page.getByTestId('end-turn').click();
+      await waitIdle(page);
     }
     expect(pick, 'a tile whose move is interrupted').not.toBeNull();
 

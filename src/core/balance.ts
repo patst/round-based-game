@@ -65,8 +65,8 @@ export const BALANCE = {
     meleeBase: 40,
     meleeStrengthFactor: 0.25,
     meleeAgilityFactor: 0.25,
-    /** −% per tile beyond the weapon's effective range. */
-    rangePenaltyPerTile: 5,
+    /** −% per tile beyond the weapon's effective range (Q29: steep, so long shots are a gamble). */
+    rangePenaltyPerTile: 10,
     duckedTarget: 10,
     /** Dodge: −(agility / dodgeDivisor) %, at most −10 % at agility 100 (C1). */
     dodgeDivisor: 10,

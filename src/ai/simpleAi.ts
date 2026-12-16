@@ -32,6 +32,7 @@ const WEIGHTS = {
   canAttack: 100,
   expectedDamage: 5,
   cover: { none: 0, half: 8, full: 14 },
+  /** Per MP of walking distance to the nearest known enemy (walls count, so no dead ends). */
   distance: 3,
   mp: 0.5,
   /** Melee: extra for flank/rear tiles (combat.md C5). */
@@ -177,6 +178,7 @@ function bestTile(state: GameState, unit: Unit, known: KnownEnemy[]): Coord | nu
   const options: AttackOptions = { aimed: false };
   let bestKey = coordKey(unit.pos);
   let bestScore = -Infinity;
+  const walk = known.map((k) => walkingDistances(state, unit, k.pos));
 
   for (const key of Object.keys(reach).sort()) {
     const node = reach[key]!;
@@ -199,7 +201,7 @@ function bestTile(state: GameState, unit: Unit, known: KnownEnemy[]): Coord | nu
       for (const k of known) cover += WEIGHTS.cover[coverAgainst(state.map, node.pos, k.pos)];
       cover /= known.length;
     }
-    const nearest = Math.min(...known.map((k) => chebyshev(node.pos, k.pos)));
+    const nearest = Math.min(...walk.map((w) => walkingDistance(w, node.pos)));
     const approach = attackScore > 0 ? 0 : -nearest * WEIGHTS.distance;
     const score = attackScore + cover + approach - halfToMp(node.half) * WEIGHTS.mp;
     if (score > bestScore) {
@@ -209,4 +211,27 @@ function bestTile(state: GameState, unit: Unit, known: KnownEnemy[]): Coord | nu
   }
   if (bestKey === coordKey(unit.pos)) return null;
   return reach[bestKey]!.pos;
+}
+
+/** Fallback for tiles no path reaches: far, but still ordered by straight distance. */
+const UNREACHABLE_MP = 1000;
+
+interface WalkField {
+  reach: ReturnType<typeof reachableTiles>;
+  from: Coord;
+}
+
+/**
+ * Walking distances (MP) from a known enemy position to every tile, ignoring units.
+ * Straight-line distance led into dead ends behind walls on bigger maps (Q30).
+ */
+function walkingDistances(state: GameState, unit: Unit, from: Coord): WalkField {
+  const empty: GameState = { ...state, units: {}, unitOrder: [] };
+  const probe: Unit = { ...unit, pos: from, stance: 'standing' };
+  return { reach: reachableTiles(empty, probe, UNREACHABLE_MP), from };
+}
+
+function walkingDistance(field: WalkField, to: Coord): number {
+  const node = field.reach[coordKey(to)];
+  return node ? halfToMp(node.half) : UNREACHABLE_MP + chebyshev(field.from, to);
 }
