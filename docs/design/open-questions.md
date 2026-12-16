@@ -161,6 +161,8 @@ _No open questions right now. Every gameplay rule marked [Proposed] in the GDD s
 
 | #   | Question                                                                             | Answer                                                                                                                   | Date       |
 | --- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| Q32 | Rough ground costs 2 MP per step, but nothing explains it. How is it made clear?     | Text in the move preview, tile info on tap, bushes on rough tiles, and a "?" legend                                      | 2026-12-16 |
+| Q33 | Facing only changes criticals, so "Look" feels useless. What changes?                | Keep the rule; rename to "Turn", explain it, and mark side/back attacks in the threat badges                             | 2026-12-16 |
 | Q29 | Long shots are too easy. What is the main fix?                                       | A steeper range falloff plus bigger maps                                                                                 | 2026-12-16 |
 | Q30 | How big is the skirmish map?                                                         | 22×22 (was 18×18)                                                                                                        | 2026-12-16 |
 | Q31 | Must the shooter see the target themselves?                                          | No: squad sight stays                                                                                                    | 2026-12-16 |

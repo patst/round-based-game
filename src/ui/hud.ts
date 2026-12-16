@@ -1,3 +1,4 @@
+import { legendEntries } from './legend';
 import {
   BALANCE,
   damageLabel,
@@ -99,6 +100,7 @@ function button(
 
 export class Hud {
   private readonly turnLabel: HTMLElement;
+  private readonly helpOverlay: HTMLElement;
   private readonly squad: HTMLElement;
   private readonly enemies: HTMLElement;
   private enemiesKey = '';
@@ -156,6 +158,7 @@ export class Hud {
     camera.append(
       button('⟲', 'rotate-left', 'Rotate view left (Q)', () => actions.rotate(-1)),
       button('⟳', 'rotate-right', 'Rotate view right (E)', () => actions.rotate(1)),
+      button('?', 'help', 'What tiles and markers mean', () => this.toggleHelp(true)),
       button('New', 'new-game', 'Start a new game', () => actions.newGame()),
     );
     top.append(topLeft, camera);
@@ -260,7 +263,8 @@ export class Hud {
     this.unitPanel.append(nameRow, this.unitWeapon, this.hpBar, mpRow, apRow);
 
     const actionsBar = el('div', 'hud-actions');
-    this.lookButton = button('Look', 'look', 'Choose the look direction', () =>
+    // GDD §6 (Q33): "Turn" says what it does; the mode text says why facing matters.
+    this.lookButton = button('Turn', 'look', 'Face a direction (free right after a move)', () =>
       actions.toggleLook(),
     );
     this.stanceButton = button('Duck', 'stance', 'Change stance (1 MP)', () =>
@@ -295,9 +299,44 @@ export class Hud {
     this.endOverlay.append(endBox);
     this.endOverlay.hidden = true;
 
+    this.helpOverlay = this.buildHelp();
+
     const middle = el('div', 'hud-middle');
     middle.append(this.preview, this.attackPanel);
-    root.append(top, middle, this.toast, this.fx, bottom, this.endOverlay);
+    root.append(top, middle, this.toast, this.fx, bottom, this.endOverlay, this.helpOverlay);
+  }
+
+  /** GDD §6 (Q32): the "?" legend of tiles, highlights and markers. */
+  private buildHelp(): HTMLElement {
+    const overlay = el('div', 'hud-help', { 'data-testid': 'help-overlay', role: 'dialog' });
+    overlay.setAttribute('aria-label', 'Legend');
+    const box = el('div', 'hud-help-box');
+    const title = el('div', 'hud-help-title');
+    title.textContent = 'What you see';
+    const list = el('ul', 'hud-help-list');
+    for (const entry of legendEntries()) {
+      const item = el('li', 'hud-help-item');
+      const swatch = el('span', `hud-help-swatch ${entry.shape}`);
+      swatch.style.setProperty('--swatch', entry.color);
+      const text = el('span', 'hud-help-text');
+      const strong = el('strong', '');
+      strong.textContent = entry.title;
+      text.append(strong, document.createTextNode(` ${entry.text}`));
+      item.append(swatch, text);
+      list.append(item);
+    }
+    const close = button('Close', 'help-close', 'Close the legend', () => this.toggleHelp(false));
+    close.classList.add('primary');
+    box.append(title, list, close);
+    box.addEventListener('click', (e) => e.stopPropagation());
+    overlay.append(box);
+    overlay.addEventListener('click', () => this.toggleHelp(false));
+    overlay.hidden = true;
+    return overlay;
+  }
+
+  toggleHelp(open: boolean): void {
+    this.helpOverlay.hidden = !open;
   }
 
   render(view: HudView): void {
@@ -327,7 +366,7 @@ export class Hud {
       this.renderPips(this.apPips, selected.ap, 'ap');
       this.stanceButton.textContent =
         selected.stance === 'standing' ? 'Duck' : selected.freeStandUp ? 'Stand (free)' : 'Stand';
-      this.lookButton.textContent = selected.freeFacing ? 'Look (free)' : 'Look';
+      this.lookButton.textContent = selected.freeFacing ? 'Turn (free)' : 'Turn';
       this.reloadButton.hidden = weapon.reloadAp === 0;
     } else {
       this.reloadButton.hidden = true;
@@ -352,7 +391,9 @@ export class Hud {
     this.endTurnButton.disabled = !playerTurn || view.busy;
     this.lookButton.classList.toggle('active', view.lookMode);
 
-    const previewText = view.lookMode ? 'Tap a tile to look that way' : view.previewText;
+    const previewText = view.lookMode
+      ? 'Tap a tile to face it · attacks from the side or behind crit more often'
+      : view.previewText;
     this.preview.textContent = previewText ?? '';
     this.preview.hidden = !previewText || !!view.attack;
 

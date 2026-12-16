@@ -51,6 +51,8 @@ const HP_CANVAS = { width: 96, height: 16 };
 const HIT_AREA = { radius: 0.45, height: 1.6 };
 /** GDD §6 (Q28): opacity of walls and crates that stand in front of a unit. */
 const SEE_THROUGH_OPACITY = 0.28;
+/** GDD §6 (Q32): bushes drawn on each rough tile. */
+const BUSHES_PER_TILE = 3;
 
 interface Obstacle {
   mesh: 'walls' | 'crates';
@@ -474,8 +476,16 @@ export class GameView {
       count('cover'),
     );
 
+    // GDD §6 (Q32): low bushes on rough ground, so it reads as hard going at a glance.
+    const bushes = new THREE.InstancedMesh(
+      new THREE.IcosahedronGeometry(0.15, 0),
+      new THREE.MeshLambertMaterial({ color: PALETTE.bush, flatShading: true }),
+      Math.max(1, count('rough') * BUSHES_PER_TILE),
+    );
+
     const m = new THREE.Matrix4();
     const color = new THREE.Color();
+    let bushIndex = 0;
     let wallIndex = 0;
     let crateIndex = 0;
     this.floorColors = [];
@@ -499,9 +509,14 @@ export class GameView {
         } else if (tile.kind === 'cover') {
           m.makeTranslation(x, 0.275, y);
           crates.setMatrixAt(crateIndex++, m);
+        } else if (tile.kind === 'rough') {
+          for (let k = 0; k < BUSHES_PER_TILE; k++) {
+            bushes.setMatrixAt(bushIndex++, bushMatrix(x, y, k, m));
+          }
         }
       }
     }
+    bushes.count = bushIndex;
     walls.count = wallIndex;
     crates.count = crateIndex;
     const ghost = (mesh: THREE.InstancedMesh, color: number) => {
@@ -538,7 +553,7 @@ export class GameView {
       }
     }
     this.occludedKey = '';
-    group.add(floor, walls, crates, this.ghostWalls, this.ghostCrates);
+    group.add(floor, bushes, walls, crates, this.ghostWalls, this.ghostCrates);
     this.scene.add(group);
     this.terrain = group;
     this.floor = floor;
@@ -805,4 +820,22 @@ export class GameView {
 
 function hex(value: number): string {
   return `#${value.toString(16).padStart(6, '0')}`;
+}
+
+/**
+ * Placement of bush `k` on tile (x, y): fixed per tile (a small hash, no randomness),
+ * spread around the tile edge so a unit in the middle stays visible.
+ */
+function bushMatrix(x: number, y: number, k: number, out: THREE.Matrix4): THREE.Matrix4 {
+  const h = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453;
+  const r = h - Math.floor(h);
+  const angle = (k / BUSHES_PER_TILE) * Math.PI * 2 + r * 1.5;
+  const dist = 0.28 + r * 0.1;
+  const size = 0.8 + r * 0.5;
+  out.compose(
+    new THREE.Vector3(x + Math.cos(angle) * dist, 0.05 * size, y + Math.sin(angle) * dist),
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r * Math.PI),
+    new THREE.Vector3(size, size * 0.7, size),
+  );
+  return out;
 }

@@ -3,10 +3,12 @@ import { chebyshev } from '../grid';
 import type { Coord, GameState, Unit } from '../types';
 import { baseActionPoints } from './budget';
 import {
+  attackAngle,
   attackBlock,
   coverAgainst,
   previewAttack,
   weaponOf,
+  type AttackAngle,
   type AttackOptions,
   type CoverLevel,
 } from './combat';
@@ -29,6 +31,8 @@ export interface Threat {
   aimed: boolean;
   /** Cover the soldier would have against this enemy. */
   cover: CoverLevel;
+  /** Where the enemy is relative to the soldier's facing: side and back raise criticals (Q33). */
+  angle: AttackAngle;
 }
 
 export interface TargetPreview {
@@ -44,8 +48,14 @@ export interface TargetPreview {
 const LONGEST_RANGE = Math.max(...Object.values(BALANCE.weapons).map((w) => w.maxRange));
 
 /** The view with one unit placed on another tile (a "what if I stood there" state). */
-function withUnitAt(view: GameState, unit: Unit, at: Coord, mp: number): GameState {
-  return { ...view, units: { ...view.units, [unit.id]: { ...unit, pos: at, mp } } };
+function withUnitAt(
+  view: GameState,
+  unit: Unit,
+  at: Coord,
+  mp: number,
+  facing: Unit['facing'] = unit.facing,
+): GameState {
+  return { ...view, units: { ...view.units, [unit.id]: { ...unit, pos: at, mp, facing } } };
 }
 
 /** AP needed to reload first, if the weapon must be reloaded. */
@@ -64,12 +74,18 @@ function bestAffordableAttack(unit: Unit, ap: number): AttackOptions | null {
 
 /**
  * GDD §6 (Q24, Q25): known enemies that could attack `unitId` standing on `at` with `mpLeft` MP,
- * in their next turn and without moving.
+ * in their next turn and without moving. `facing` is the soldier's facing there (Q33).
  */
-export function threatsAt(view: GameState, unitId: string, at: Coord, mpLeft: number): Threat[] {
+export function threatsAt(
+  view: GameState,
+  unitId: string,
+  at: Coord,
+  mpLeft: number,
+  facing?: Unit['facing'],
+): Threat[] {
   const unit = view.units[unitId];
   if (!unit || unit.downed) return [];
-  const state = withUnitAt(view, unit, at, mpLeft);
+  const state = withUnitAt(view, unit, at, mpLeft, facing);
   const target = state.units[unitId]!;
 
   const shooters: { enemy: Unit; options: AttackOptions }[] = [];
@@ -95,6 +111,7 @@ export function threatsAt(view: GameState, unitId: string, at: Coord, mpLeft: nu
       chance: preview.hitChance,
       aimed: options.aimed,
       cover: preview.cover,
+      angle: preview.angle,
     };
   });
 
@@ -109,6 +126,7 @@ export function threatsAt(view: GameState, unitId: string, at: Coord, mpLeft: nu
       chance: null,
       aimed: false,
       cover: coverAgainst(view.map, at, pos),
+      angle: attackAngle(target, pos),
     });
   }
   return threats;

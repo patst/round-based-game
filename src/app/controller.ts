@@ -14,6 +14,7 @@ import {
   reachableTiles,
   sameCoord,
   targetsFrom,
+  tileAt,
   threatsAt,
   unitAt,
   viewFor,
@@ -28,6 +29,7 @@ import {
 import type { GameView } from '../render/gameView';
 import type { ThreatOverlay } from '../render/threatLayer';
 import type { AttackPanelView, Hud } from '../ui/hud';
+import { terrainText } from '../ui/terrainText';
 import { clearSave, saveGame } from './persistence';
 
 /**
@@ -131,7 +133,12 @@ export class GameController {
       this.pendingTarget = tile;
     } else {
       this.pendingTarget = null;
-      this.hud.showToast(`${selected.name} can't reach that tile.`);
+      // GDD §6 (Q32): say what the tile is, so blocked or slow tiles explain themselves.
+      const kind = tileAt(this.view.map, tile)?.kind;
+      const info = kind ? terrainText(kind) : null;
+      const blocked = kind === 'cover' || kind === 'wall';
+      const reach = `${selected.name} can't reach that tile.`;
+      this.hud.showToast(blocked && info ? info : info ? `${reach} ${info}` : reach);
     }
     this.refresh();
   }
@@ -436,6 +443,13 @@ export class GameController {
     return unit.bleeding > 0 ? unit : null;
   }
 
+  /** GDD §6 (Q32): the move preview names rough ground when the path crosses it. */
+  private movePreviewText(plan: PlannedMove): string {
+    const text = `${plan.cost} MP · tap again to move`;
+    const rough = plan.path.slice(1).some((c) => tileAt(this.view.map, c)?.kind === 'rough');
+    return rough ? `${text} · ${terrainText('rough')}` : text;
+  }
+
   private previewMove(): { target: Coord; plan: PlannedMove } | null {
     const unit = this.selected;
     const target = this.pendingTarget ?? this.hoverTarget;
@@ -509,7 +523,13 @@ export class GameController {
     // GDD §6 (Q25, Q26): threat where the soldier stands, or at the previewed destination.
     this.setThreats(
       preview
-        ? this.threatOverlayFor(unit, preview.target, unit.mp - preview.plan.cost, true)
+        ? this.threatOverlayFor(
+            unit,
+            preview.target,
+            unit.mp - preview.plan.cost,
+            true,
+            facingAfter(preview.plan.path, unit.facing),
+          )
         : this.threatOverlayFor(unit, unit.pos, unit.mp, false),
     );
   }
@@ -519,10 +539,11 @@ export class GameController {
     at: Coord,
     mpLeft: number,
     withTargets: boolean,
+    facing: Unit['facing'] = unit.facing,
   ): ThreatOverlay {
     return {
       to: at,
-      threats: threatsAt(this.view, unit.id, at, mpLeft),
+      threats: threatsAt(this.view, unit.id, at, mpLeft, facing),
       targets: withTargets ? targetsFrom(this.view, unit.id, at, mpLeft) : [],
     };
   }
@@ -546,7 +567,7 @@ export class GameController {
     this.hud.render({
       state: this.view,
       selected,
-      previewText: pending ? `${pending.cost} MP · tap again to move` : null,
+      previewText: pending ? this.movePreviewText(pending) : null,
       lookMode: this.lookMode,
       busy: this.busy,
       attack: this.attackPanel(),
@@ -554,4 +575,11 @@ export class GameController {
       bandageCost: bandageTarget && selected ? bandageApCost(selected, bandageTarget) : 0,
     });
   }
+}
+
+/** The facing after walking `path`: the way of the last step, as the move command sets it. */
+function facingAfter(path: readonly Coord[], fallback: Unit['facing']): Unit['facing'] {
+  const last = path[path.length - 1];
+  const before = path[path.length - 2];
+  return last && before ? facingToward(before, last, fallback) : fallback;
 }
