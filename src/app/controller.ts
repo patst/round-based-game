@@ -94,17 +94,15 @@ export class GameController {
   handleTap(clientX: number, clientY: number): void {
     if (!this.canCommand) return;
     const tile = this.gameView.pickTile(clientX, clientY);
-    if (!tile) {
-      this.cancel();
-      return;
-    }
     if (this.lookMode) {
-      void this.lookToward(tile);
+      if (tile) void this.lookToward(tile);
+      else this.cancel();
       return;
     }
 
-    // Only units the player can see are tappable (fog, GDD §4.7).
-    const unit = unitAt(this.view, tile);
+    // Only units the player can see are tappable (fog, GDD §4.7). A tap on a unit's figure
+    // counts as well as a tap on its tile (GDD §6, Q28).
+    const unit = this.unitForTap(this.gameView.pickUnit(clientX, clientY), tile);
     if (unit) {
       if (unit.side === 'player') {
         if (!unit.downed) this.select(unit.id);
@@ -115,6 +113,10 @@ export class GameController {
       return;
     }
 
+    if (!tile) {
+      this.cancel();
+      return;
+    }
     const selected = this.selected;
     this.attackTargetId = null;
     if (!selected) return;
@@ -167,6 +169,32 @@ export class GameController {
     this.attackTargetId = null;
     this.lookMode = false;
     this.refresh();
+  }
+
+  /**
+   * GDD §6 (Q28) [Proposed]: which unit a tap means. An enemy figure always wins (attacking
+   * enemies behind obstacles); then the unit on the tapped tile; a soldier's figure only
+   * when the tile is not a move target of the selected soldier (so moving behind her works).
+   */
+  private unitForTap(pickedId: string | null, tile: Coord | null): Unit | undefined {
+    const picked = pickedId ? this.view.units[pickedId] : undefined;
+    if (picked && picked.side !== 'player') return picked;
+    const onTile = tile ? unitAt(this.view, tile) : undefined;
+    if (onTile || !picked) return onTile;
+    const selected = this.selected;
+    const isMoveTarget = !!selected && !!tile && !!planMove(this.view, selected, tile);
+    return isMoveTarget ? undefined : picked;
+  }
+
+  /** Enemy bar (GDD §6, Q28): open the attack panel for a visible enemy; never attacks. */
+  targetEnemy(unitId: string): void {
+    const enemy = this.view.units[unitId];
+    if (!enemy || enemy.side === 'player' || !this.canCommand) return;
+    if (this.attackTargetId === unitId) {
+      this.gameView.focusUpper(enemy.pos);
+      return;
+    }
+    this.tapEnemy(enemy);
   }
 
   selectUnit(unitId: string): void {

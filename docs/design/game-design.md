@@ -325,7 +325,9 @@ Crates contain loot.
 
 - **Select / act:** tap a soldier to select them. Tap a tile to see the path and AP cost. Tap the same tile again to confirm. Desktop uses the same flow; hover adds a preview.
 - **Camera:** pan by drag, zoom by pinch or wheel. Rotate the view in 90° steps, which shows units that walls hide.
-- **Occlusion:** walls and roofs between the camera and units become see-through or cut away.
+- **Occlusion [Decided: see-through]:** walls and crates between the camera and a unit become see-through (Q28). **[Proposed]** This applies to every unit the player sees; roofs come with buildings later.
+- **Selecting units [Decided]:** a tap on a unit's figure or health bar selects it, not only a tap on its floor tile. An **enemy bar** under the squad bar lists every enemy in sight; tapping one opens the attack panel for it, as a tap on the map does (Q28).
+  - **[Proposed]** Each figure has an invisible hit area a bit larger than the body, so it stays easy to tap on a phone. When figures overlap, the one closest to the camera wins. An enemy's figure wins over the tapped floor tile; a soldier's figure counts only when the tile isn't a move target of the selected soldier, so a move to a tile behind her still works. The enemy bar shows the enemy's name and health, and is ordered by distance to the selected soldier.
 - **UI:** HTML overlay with big touch targets (at least 44 px). Action bar at the bottom. MP and AP shown as two rows of pips.
 - **Soldier status [Decided]:** each soldier's health bar and portrait icon show bleeding and other states (downed, overwatch).
 - **Undo:** a move that revealed nothing new can be undone.
@@ -398,3 +400,4 @@ Prototypes use CC0 fantasy asset packs (glTF). The engine is three.js (ADR-0002)
 | 2026-12-04 | Aimed attacks get a bigger hit bonus than snap attacks (+30 % proposed)                                                                                                                          | combat.md C1, Q22 |
 | 2026-12-04 | A soldier who auto-ducked may stand up for free at the start of their next turn                                                                                                                  | combat.md C8, Q23 |
 | 2026-12-16 | Threat preview: lines and chance badges from enemies that can attack a selected soldier; the move preview adds the destination's threat and own targets                                          | §6, Q24–Q26       |
+| 2026-12-16 | Easier selection: tap a unit's figure, an enemy bar, and see-through walls in front of units                                                                                                     | §6, Q28           |

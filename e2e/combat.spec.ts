@@ -162,4 +162,54 @@ test.describe('M1: combat', () => {
     expect((await preview())?.to).toEqual({ x: 3, y: 2 });
     expect(errors).toEqual([]);
   });
+  test('tapping an enemy figure, not only its tile, opens the attack panel (GDD §6, Q28)', async ({
+    page,
+  }, testInfo) => {
+    const errors = collectPageErrors(page);
+    await startGame(page, 1, 'duel');
+    const state = await getState(page);
+    // The deserter's head is drawn over a different floor tile than the one it stands on.
+    const head = await page.evaluate(
+      (c) => window.__rbg!.pointToScreen(c, 1.0),
+      state.units.e1!.pos,
+    );
+    if (testInfo.project.use.hasTouch) await page.touchscreen.tap(head.x, head.y);
+    else await page.mouse.click(head.x, head.y);
+    await expect(page.getByTestId('attack-panel')).toBeVisible();
+    await expect(page.getByTestId('attack-title')).toContainText('Deserter');
+    expect(errors).toEqual([]);
+  });
+
+  test('the enemy bar opens the attack panel and never attacks by itself (GDD §6, Q28)', async ({
+    page,
+  }) => {
+    const errors = collectPageErrors(page);
+    await startGame(page, 1, 'duel');
+    const chip = page.getByTestId('enemy-e1');
+    await expect(chip).toContainText('Deserter');
+    const box = await chip.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await chip.click();
+    await expect(page.getByTestId('attack-panel')).toBeVisible();
+    await chip.click(); // a second press keeps the panel open, no attack
+    await waitIdle(page);
+    expect((await getState(page)).units.p1!.ap).toBe(4);
+    await expect(page.getByTestId('attack-panel')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('a wall in front of a soldier becomes see-through (GDD §6, Q28)', async ({
+    page,
+  }, testInfo) => {
+    await startGame(page, 1, 'duel');
+    expect(await page.evaluate(() => window.__rbg!.seeThroughCount())).toBe(0);
+    // (5,5) is right behind the wall at (5,6) as seen from the default camera.
+    await tapTile(page, testInfo, { x: 5, y: 5 });
+    await tapTile(page, testInfo, { x: 5, y: 5 });
+    await waitIdle(page);
+    expect((await getState(page)).units.p1!.pos).toEqual({ x: 5, y: 5 });
+    await expect
+      .poll(() => page.evaluate(() => window.__rbg!.seeThroughCount()))
+      .toBeGreaterThan(0);
+  });
 });

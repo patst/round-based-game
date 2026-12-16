@@ -159,32 +159,33 @@ _No open questions right now. Every gameplay rule marked [Proposed] in the GDD s
 
 ## Resolved
 
-| #   | Question                                             | Answer                                                                                                                   | Date       |
-| --- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------- |
-| Q24 | Threat preview: which enemies count as "can hit"?    | Known enemies that could attack the tile from where they stand (no movement)                                             | 2026-12-16 |
-| Q25 | How is the threat shown?                             | Red lines from those enemies plus a badge with the hit-chance label and a cover shield                                   | 2026-12-16 |
-| Q26 | What does the move preview show?                     | The threat at the destination plus the soldier's own targets from there                                                  | 2026-12-16 |
-| Q2  | What resources exist?                                | Gold (towns: wages, hiring), supplies (workshops: items only); hospitals speed up recovery                               | 2026-12-03 |
-| Q3  | Does the enemy counterattack?                        | No, not for now                                                                                                          | 2026-12-03 |
-| Q4  | What wins or loses the campaign?                     | Capture the stronghold to win a map; no hard loss                                                                        | 2026-12-03 |
-| Q5  | Maximum squad size in one battle?                    | 6                                                                                                                        | 2026-12-03 |
-| Q8b | What does a level up give?                           | One trait per level (levels 1–5, no starting trait); attributes grow through use                                         | 2026-12-03 |
-| Q12 | Saving                                               | Autosave at the start of each player turn                                                                                | 2026-12-03 |
-| Q13 | Height levels?                                       | Later, not in Milestone 1                                                                                                | 2026-12-03 |
-| Q22 | How do aimed shots compare with two snap shots?      | Aimed shots get a bigger hit bonus (+30 % instead of +15 %, number proposed)                                             | 2026-12-04 |
-| Q23 | Does auto-duck cost more than 1 MP?                  | No: a soldier who auto-ducked may stand up for free at the start of their next turn                                      | 2026-12-04 |
-| Q14 | Distribution                                         | Private hobby for now; website/PWA                                                                                       | 2026-12-03 |
-| Q21 | Facing                                               | Draft accepted, plus choosing the direction at the end of a move                                                         | 2026-12-03 |
-| Q1  | How does time pass on the sector map?                | Turn-based                                                                                                               | 2026-12-03 |
-| Q9  | Permadeath?                                          | No: downed, then injured                                                                                                 | 2026-12-03 |
-| Q10 | Art style                                            | Low-poly 3D, orthographic camera                                                                                         | 2026-12-03 |
-| Q11 | Setting & tone                                       | Fantasy mercenaries; weapons may modernise over a long campaign (I-10)                                                   | 2026-12-03 |
-| Q15 | What drives the move to newer weapons?               | Map progress: each campaign map has an era; the first map uses the oldest weapons                                        | 2026-12-03 |
-| Q16 | Is there magic?                                      | No                                                                                                                       | 2026-12-03 |
-| Q7  | What happens to leftover AP?                         | Discarded at the end of the turn. Only soldiers with the overwatch trait use them in the enemy turn                      | 2026-12-03 |
-| Q20 | Can AP be converted into MP (dash)?                  | No, not for now                                                                                                          | 2026-12-03 |
-| Q6  | Overwatch?                                           | Yes, as a trait a soldier can learn (risk: I-15)                                                                         | 2026-12-03 |
-| Q19 | How does a soldier get the medic ability?            | Medicine is an attribute (1–100) like agility. It sets how fast and how well bandages and medic kits work                | 2026-12-03 |
-| Q8  | How do soldiers grow?                                | Experience points that lead to level ups. What a level up gives → Q8b                                                    | 2026-12-03 |
-| Q18 | What carries over from one campaign map to the next? | Soldiers and their stats; gear is replaced by the new era's gear. More ways to make soldiers unique later                | 2026-12-03 |
-| Q17 | Can a downed soldier die during the battle?          | Downed = out for the rest of the battle; needs a medic (soldier skill or map location); damage taken costs recovery time | 2026-12-03 |
+| #   | Question                                                  | Answer                                                                                                                   | Date       |
+| --- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| Q24 | Threat preview: which enemies count as "can hit"?         | Known enemies that could attack the tile from where they stand (no movement)                                             | 2026-12-16 |
+| Q25 | How is the threat shown?                                  | Red lines from those enemies plus a badge with the hit-chance label and a cover shield                                   | 2026-12-16 |
+| Q26 | What does the move preview show?                          | The threat at the destination plus the soldier's own targets from there                                                  | 2026-12-16 |
+| Q28 | How can enemies behind obstacles be selected more easily? | Tap the figure (not only the tile), an enemy bar in the HUD, and see-through walls/crates in front of units              | 2026-12-16 |
+| Q2  | What resources exist?                                     | Gold (towns: wages, hiring), supplies (workshops: items only); hospitals speed up recovery                               | 2026-12-03 |
+| Q3  | Does the enemy counterattack?                             | No, not for now                                                                                                          | 2026-12-03 |
+| Q4  | What wins or loses the campaign?                          | Capture the stronghold to win a map; no hard loss                                                                        | 2026-12-03 |
+| Q5  | Maximum squad size in one battle?                         | 6                                                                                                                        | 2026-12-03 |
+| Q8b | What does a level up give?                                | One trait per level (levels 1–5, no starting trait); attributes grow through use                                         | 2026-12-03 |
+| Q12 | Saving                                                    | Autosave at the start of each player turn                                                                                | 2026-12-03 |
+| Q13 | Height levels?                                            | Later, not in Milestone 1                                                                                                | 2026-12-03 |
+| Q22 | How do aimed shots compare with two snap shots?           | Aimed shots get a bigger hit bonus (+30 % instead of +15 %, number proposed)                                             | 2026-12-04 |
+| Q23 | Does auto-duck cost more than 1 MP?                       | No: a soldier who auto-ducked may stand up for free at the start of their next turn                                      | 2026-12-04 |
+| Q14 | Distribution                                              | Private hobby for now; website/PWA                                                                                       | 2026-12-03 |
+| Q21 | Facing                                                    | Draft accepted, plus choosing the direction at the end of a move                                                         | 2026-12-03 |
+| Q1  | How does time pass on the sector map?                     | Turn-based                                                                                                               | 2026-12-03 |
+| Q9  | Permadeath?                                               | No: downed, then injured                                                                                                 | 2026-12-03 |
+| Q10 | Art style                                                 | Low-poly 3D, orthographic camera                                                                                         | 2026-12-03 |
+| Q11 | Setting & tone                                            | Fantasy mercenaries; weapons may modernise over a long campaign (I-10)                                                   | 2026-12-03 |
+| Q15 | What drives the move to newer weapons?                    | Map progress: each campaign map has an era; the first map uses the oldest weapons                                        | 2026-12-03 |
+| Q16 | Is there magic?                                           | No                                                                                                                       | 2026-12-03 |
+| Q7  | What happens to leftover AP?                              | Discarded at the end of the turn. Only soldiers with the overwatch trait use them in the enemy turn                      | 2026-12-03 |
+| Q20 | Can AP be converted into MP (dash)?                       | No, not for now                                                                                                          | 2026-12-03 |
+| Q6  | Overwatch?                                                | Yes, as a trait a soldier can learn (risk: I-15)                                                                         | 2026-12-03 |
+| Q19 | How does a soldier get the medic ability?                 | Medicine is an attribute (1–100) like agility. It sets how fast and how well bandages and medic kits work                | 2026-12-03 |
+| Q8  | How do soldiers grow?                                     | Experience points that lead to level ups. What a level up gives → Q8b                                                    | 2026-12-03 |
+| Q18 | What carries over from one campaign map to the next?      | Soldiers and their stats; gear is replaced by the new era's gear. More ways to make soldiers unique later                | 2026-12-03 |
+| Q17 | Can a downed soldier die during the battle?               | Downed = out for the rest of the battle; needs a medic (soldier skill or map location); damage taken costs recovery time | 2026-12-03 |

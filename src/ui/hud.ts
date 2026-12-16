@@ -22,6 +22,8 @@ export interface HudActions {
   newGame(): void;
   cancel(): void;
   selectUnit(unitId: string): void;
+  /** Enemy bar (GDD §6, Q28): open the attack panel for this enemy. */
+  targetEnemy(unitId: string): void;
   setAimed(aimed: boolean): void;
   setBodyPart(part: BodyPart): void;
   attack(): void;
@@ -92,6 +94,8 @@ function button(
 export class Hud {
   private readonly turnLabel: HTMLElement;
   private readonly squad: HTMLElement;
+  private readonly enemies: HTMLElement;
+  private enemiesKey = '';
   private readonly unitPanel: HTMLElement;
   private readonly unitName: HTMLElement;
   private readonly unitBleeding: HTMLElement;
@@ -137,7 +141,11 @@ export class Hud {
     const topLeft = el('div', 'hud-top-left');
     this.turnLabel = el('div', 'hud-turn', { 'data-testid': 'turn-label' });
     this.squad = el('div', 'hud-squad', { 'data-testid': 'squad' });
-    topLeft.append(this.turnLabel, this.squad);
+    this.enemies = el('div', 'hud-squad hud-enemies', { 'data-testid': 'enemies' });
+    // Squad and enemy bar share one row and wrap only when needed (keeps the map visible).
+    const units = el('div', 'hud-units');
+    units.append(this.squad, this.enemies);
+    topLeft.append(this.turnLabel, units);
     const camera = el('div', 'hud-camera');
     camera.append(
       button('⟲', 'rotate-left', 'Rotate view left (Q)', () => actions.rotate(-1)),
@@ -157,8 +165,11 @@ export class Hud {
     this.snapButton = button('Snap · 2 AP', 'attack-snap', 'Quick attack, random body part', () =>
       actions.setAimed(false),
     );
-    this.aimedButton = button('Aimed · 3 AP', 'attack-aimed', 'Aimed attack: +15 %', () =>
-      actions.setAimed(true),
+    this.aimedButton = button(
+      'Aimed · 3 AP',
+      'attack-aimed',
+      `Aimed attack: +${BALANCE.attack.aimedBonus} %`,
+      () => actions.setAimed(true),
     );
     modes.append(this.snapButton, this.aimedButton);
     const parts = el('div', 'hud-row');
@@ -291,6 +302,7 @@ export class Hud {
     this.turnLabel.dataset.round = String(state.turn.number);
 
     this.renderSquad(state, selected);
+    this.renderEnemies(state, selected, view.attack?.target.id ?? null);
 
     this.unitPanel.hidden = !selected;
     if (selected) {
@@ -411,6 +423,38 @@ export class Hud {
     this.blockedText.textContent = blocked;
     this.blockedText.hidden = !blocked;
     this.attackButton.disabled = !canAct || !!preview.blocked;
+  }
+
+  /** GDD §6 (Q28): one button per enemy in sight, closest to the selected soldier first. */
+  private renderEnemies(state: GameState, selected: Unit | null, targetId: string | null): void {
+    const from = selected?.pos;
+    const dist = (u: Unit) =>
+      from ? Math.max(Math.abs(u.pos.x - from.x), Math.abs(u.pos.y - from.y)) : 0;
+    const enemies = state.unitOrder
+      .map((id) => state.units[id]!)
+      .filter((u) => u.side !== 'player' && !u.downed)
+      .sort((a, b) => dist(a) - dist(b));
+    const key = enemies.map((u) => `${u.id}:${u.hp}:${targetId === u.id}`).join('|');
+    if (key === this.enemiesKey) return;
+    this.enemiesKey = key;
+    this.enemies.hidden = enemies.length === 0;
+    this.enemies.replaceChildren(
+      ...enemies.map((u) => {
+        const b = button('', `enemy-${u.id}`, `Target ${u.name}`, () =>
+          this.actions.targetEnemy(u.id),
+        );
+        b.classList.add('hud-portrait', 'enemy');
+        b.classList.toggle('active', targetId === u.id);
+        const name = el('span', 'hud-portrait-name');
+        name.textContent = u.name;
+        const bar = el('span', 'hud-portrait-hp');
+        const fill = el('span', 'hud-portrait-hp-fill');
+        fill.style.width = `${Math.round((u.hp / u.maxHp) * 100)}%`;
+        bar.append(fill);
+        b.append(name, bar);
+        return b;
+      }),
+    );
   }
 
   private renderSquad(state: GameState, selected: Unit | null): void {
