@@ -21,6 +21,7 @@ export type Command =
   | AttackCommand
   | ReloadCommand
   | BandageCommand
+  | FleeCommand
   | EndTurnCommand;
 
 export interface MoveCommand {
@@ -70,6 +71,13 @@ export interface BandageCommand {
   targetId: string;
 }
 
+/** GDD §4.8 (Q36): leave the battle from a map edge tile. The unit is gone for the battle. */
+export interface FleeCommand {
+  type: 'flee';
+  side: SideId;
+  unitId: string;
+}
+
 export interface EndTurnCommand {
   type: 'endTurn';
   side: SideId;
@@ -98,6 +106,8 @@ export type GameEvent =
     }
   | { type: 'bled'; unitId: string; damage: number }
   | { type: 'unitDowned'; unitId: string }
+  /** GDD §4.8 (Q36): the unit left the map from `pos`. */
+  | { type: 'unitFled'; unitId: string; pos: Coord }
   | { type: 'reloaded'; unitId: string; cost: number }
   | { type: 'bandaged'; unitId: string; targetId: string; cost: number }
   | { type: 'turnEnded'; side: SideId }
@@ -117,6 +127,7 @@ export type RejectReason =
   | 'outOfRange'
   | 'noLineOfSight'
   | 'notLoaded'
+  | 'notAtEdge'
   | 'noChange';
 
 export type CommandResult =

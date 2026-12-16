@@ -1,13 +1,16 @@
 import {
   applyCommand,
+  BALANCE,
   bandageApCost,
   chebyshev,
   coordKey,
   coverAgainst,
   facingToward,
   halfToMp,
+  isEdgeTile,
   previewAttack,
   reachableTiles,
+  tileAt,
   visibleEnemyIds,
   weaponOf,
   type AttackOptions,
@@ -25,6 +28,8 @@ import {
  * - It produces the same Commands as the player (ADR-0003) and plans against the real rules:
  *   every command is applied to a copy of the state before the next one is chosen.
  * - Deterministic: ties are broken by tile key order, never by randomness.
+ * - Roles (GDD §4.9, Q35): brutes (melee) charge, flank and pick on the weakest soldier;
+ *   archers (ranged) keep their distance; badly hurt units retreat and flee at a map edge.
  */
 
 /** Tunable weights of the tile score. Not gameplay rules, so they live here, not in balance.ts. */
@@ -35,9 +40,34 @@ const WEIGHTS = {
   /** Per MP of walking distance to the nearest known enemy (walls count, so no dead ends). */
   distance: 3,
   mp: 0.5,
-  /** Melee: extra for flank/rear tiles (combat.md C5). */
-  angle: { front: 0, flank: 4, behind: 8 },
+  /** Brutes: extra for flank/rear tiles (combat.md C5, Q35). */
+  angle: { front: 0, flank: 12, behind: 24 },
+  /** Brutes pick on the weakest soldier: per share of max HP the target has lost (Q35). */
+  weakTarget: 30,
+  /** Same preference when choosing whom to attack, in expected-damage units. */
+  weakAttack: 6,
+  /** Archers: penalty per tile closer than `keepDistance` to a known soldier (Q35). */
+  tooClose: 30,
+  keepDistance: 3,
+  /** Retreat: per MP of walking distance to the exit tile (Q35). */
+  exit: 6,
+  /** Retreat: a tile from which the unit can flee this turn. */
+  fleeNow: 1000,
+  /** Retreat: choosing the exit, per tile of distance to the nearest known enemy. */
+  exitAwayFromEnemy: 0.5,
 } as const;
+
+export type Role = 'brute' | 'archer';
+
+/** GDD §4.9 [Proposed]: the role follows the weapon. */
+export function roleOf(unit: Pick<Unit, 'weapon'>): Role {
+  return weaponOf(unit).melee ? 'brute' : 'archer';
+}
+
+/** GDD §4.9 (Q35) [Proposed]: badly hurt units retreat, unless they hold their ground. */
+export function isRetreating(unit: Unit): boolean {
+  return !unit.holdsGround && unit.hp <= unit.maxHp * BALANCE.retreat.hpFraction;
+}
 
 interface KnownEnemy {
   id: string;
@@ -80,11 +110,31 @@ export function planTurn(state: GameState, side: SideId = 'enemy'): Command[] {
     // Reload first, so the unit can shoot this turn.
     reloadIfNeeded(current, id, run);
 
-    // 3. Guard until an enemy is known.
+    // 3. Badly hurt: fall back to a map edge and flee there (GDD §4.9, Q35, Q36).
+    const fleeIfAtEdge = () => {
+      const u = current.units[id];
+      return !!u && isEdgeTile(current, u.pos) && run({ type: 'flee', side, unitId: id });
+    };
+    if (isRetreating(current.units[id]!)) {
+      if (fleeIfAtEdge()) continue;
+      for (let moves = 0; moves < 2; moves++) {
+        const unit = current.units[id]!;
+        const to = bestRetreatTile(current, unit, knownEnemies(current, side));
+        if (!to || !run({ type: 'move', side, unitId: id, to })) break;
+        const after = current.units[id]!.pos;
+        if (after.x === to.x && after.y === to.y) break;
+      }
+      if (fleeIfAtEdge()) continue;
+      // Still shoots back when it can (but doesn't turn to face anyone).
+      attackWhileAp(() => current, id, run);
+      continue;
+    }
+
+    // 4. Guard until an enemy is known.
     const known = knownEnemies(current, side);
     if (known.length === 0) continue;
 
-    // 4. Move to the best tile.
+    // 5. Move to the best tile.
     // An interrupted move (GDD §4.7, Q27) stops early: think again with what the unit now sees.
     for (let moves = 0; moves < 2; moves++) {
       const unit = current.units[id]!;
@@ -94,15 +144,12 @@ export function planTurn(state: GameState, side: SideId = 'enemy'): Command[] {
       if (after.x === to.x && after.y === to.y) break;
     }
 
-    // 5. Attack while AP last.
-    for (let i = 0; i < 4 && current.status === 'playing'; i++) {
-      const attack = bestAttack(current, current.units[id]!);
-      if (!attack || !run(attack)) break;
-    }
-    reloadIfNeeded(current, id, run);
+    // 6. Attack while AP last.
+    attackWhileAp(() => current, id, run);
 
-    // 6. Look at the closest known enemy (free right after a move).
-    const after = current.units[id]!;
+    // 7. Look at the closest known enemy (free right after a move).
+    const after = current.units[id];
+    if (!after) continue;
     const closest = closestKnown(after, knownEnemies(current, side));
     if (closest && after.freeFacing) {
       const facing = facingToward(after.pos, closest.pos, after.facing);
@@ -112,6 +159,15 @@ export function planTurn(state: GameState, side: SideId = 'enemy'): Command[] {
 
   if (current.status === 'playing') commands.push({ type: 'endTurn', side });
   return commands;
+}
+
+function attackWhileAp(current: () => GameState, id: string, run: (c: Command) => boolean): void {
+  for (let i = 0; i < 4 && current().status === 'playing'; i++) {
+    const unit = current().units[id];
+    const attack = unit ? bestAttack(current(), unit) : null;
+    if (!attack || !run(attack)) break;
+  }
+  if (current().status === 'playing' && current().units[id]) reloadIfNeeded(current(), id, run);
 }
 
 function reloadIfNeeded(state: GameState, id: string, run: (c: Command) => boolean): void {
@@ -161,10 +217,13 @@ function optionsFor(unit: Unit): AttackOptions {
 function bestAttack(state: GameState, unit: Unit): Command | null {
   const options = optionsFor(unit);
   let best: { id: string; value: number } | null = null;
+  const brute = roleOf(unit) === 'brute';
   for (const id of visibleEnemyIds(state, unit.side)) {
     const target = state.units[id]!;
     const e = expectedDamage(state, unit, target, options);
-    if (e && (!best || e.value > best.value)) best = { id, value: e.value };
+    if (!e) continue;
+    const value = e.value + (brute ? lostShare(target) * WEIGHTS.weakAttack : 0);
+    if (!best || value > best.value) best = { id, value };
   }
   if (!best) return null;
   return { type: 'attack', side: unit.side, unitId: unit.id, targetId: best.id, ...options };
@@ -173,7 +232,8 @@ function bestAttack(state: GameState, unit: Unit): Command | null {
 /** Scores every reachable tile; returns the best one, or null to stay. */
 function bestTile(state: GameState, unit: Unit, known: KnownEnemy[]): Coord | null {
   const reach = reachableTiles(state, unit);
-  const melee = weaponOf(unit).melee;
+  const weapon = weaponOf(unit);
+  const melee = weapon.melee;
   // Plan the attack with the AP left after moving (reload needs are handled before).
   const options: AttackOptions = { aimed: false };
   let bestKey = coordKey(unit.pos);
@@ -190,10 +250,12 @@ function bestTile(state: GameState, unit: Unit, known: KnownEnemy[]): Coord | nu
       const target = state.units[k.id]!;
       const e = expectedDamage(there, moved, target, options);
       if (!e) continue;
+      // Brutes flank and pick on the weakest (Q35).
       const angle = melee ? WEIGHTS.angle[e.preview.angle] : 0;
+      const weak = melee ? lostShare(target) * WEIGHTS.weakTarget : 0;
       attackScore = Math.max(
         attackScore,
-        WEIGHTS.canAttack + e.value * WEIGHTS.expectedDamage + angle,
+        WEIGHTS.canAttack + e.value * WEIGHTS.expectedDamage + angle + weak,
       );
     }
     let cover = 0;
@@ -203,7 +265,15 @@ function bestTile(state: GameState, unit: Unit, known: KnownEnemy[]): Coord | nu
     }
     const nearest = Math.min(...walk.map((w) => walkingDistance(w, node.pos)));
     const approach = attackScore > 0 ? 0 : -nearest * WEIGHTS.distance;
-    const score = attackScore + cover + approach - halfToMp(node.half) * WEIGHTS.mp;
+    // Archers keep their distance from soldiers (Q35).
+    let tooClose = 0;
+    if (!melee) {
+      for (const k of known) {
+        const d = chebyshev(node.pos, k.pos);
+        if (d < WEIGHTS.keepDistance) tooClose += (WEIGHTS.keepDistance - d) * WEIGHTS.tooClose;
+      }
+    }
+    const score = attackScore + cover + approach - tooClose - halfToMp(node.half) * WEIGHTS.mp;
     if (score > bestScore) {
       bestScore = score;
       bestKey = key;
@@ -234,4 +304,60 @@ function walkingDistances(state: GameState, unit: Unit, from: Coord): WalkField 
 function walkingDistance(field: WalkField, to: Coord): number {
   const node = field.reach[coordKey(to)];
   return node ? halfToMp(node.half) : UNREACHABLE_MP + chebyshev(field.from, to);
+}
+
+/** Share of max HP a unit has lost (0 = unhurt, 1 = at 0 HP). */
+function lostShare(unit: Unit): number {
+  return unit.maxHp > 0 ? 1 - unit.hp / unit.maxHp : 0;
+}
+
+/**
+ * Retreat (GDD §4.9, Q35): the edge tile to head for. Close to the unit and away from known
+ * enemies; walls and units are ignored here, the walking-distance field handles walls.
+ */
+function exitTile(state: GameState, unit: Unit, known: KnownEnemy[]): Coord | null {
+  const { width, height } = state.map;
+  let best: { c: Coord; score: number } | null = null;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const c = { x, y };
+      if (!isEdgeTile(state, c)) continue;
+      const kind = tileAt(state.map, c)?.kind;
+      if (!kind || BALANCE.tileMoveCost[kind] === null) continue;
+      const away = known.length ? Math.min(...known.map((k) => chebyshev(c, k.pos))) : 0;
+      const score = chebyshev(unit.pos, c) - away * WEIGHTS.exitAwayFromEnemy;
+      if (!best || score < best.score) best = { c, score };
+    }
+  }
+  return best?.c ?? null;
+}
+
+/** Retreat (GDD §4.9, Q35): the reachable tile closest to the exit, preferring cover. */
+function bestRetreatTile(state: GameState, unit: Unit, known: KnownEnemy[]): Coord | null {
+  const exit = exitTile(state, unit, known);
+  if (!exit) return null;
+  const field = walkingDistances(state, unit, exit);
+  const reach = reachableTiles(state, unit);
+  let bestKey = coordKey(unit.pos);
+  let bestScore = -Infinity;
+  for (const key of Object.keys(reach).sort()) {
+    const node = reach[key]!;
+    let cover = 0;
+    for (const k of known) cover += WEIGHTS.cover[coverAgainst(state.map, node.pos, k.pos)];
+    if (known.length) cover /= known.length;
+    const mpLeft = unit.mp - halfToMp(node.half);
+    const fleeNow =
+      isEdgeTile(state, node.pos) && mpLeft >= BALANCE.retreat.fleeMp ? WEIGHTS.fleeNow : 0;
+    const score =
+      fleeNow +
+      cover -
+      walkingDistance(field, node.pos) * WEIGHTS.exit -
+      halfToMp(node.half) * WEIGHTS.mp;
+    if (score > bestScore) {
+      bestScore = score;
+      bestKey = key;
+    }
+  }
+  if (bestKey === coordKey(unit.pos)) return null;
+  return reach[bestKey]!.pos;
 }

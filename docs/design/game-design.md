@@ -249,12 +249,21 @@ Combat has its own design document: [combat.md](combat.md). Its decided rules so
 - **Win:** all enemies are eliminated or flee.
 - **Lose:** all soldiers are downed or killed, or the player retreats. A soldier can only retreat from a map edge tile.
 - **[Proposed, M1]** Built so far: won when every enemy is downed, lost when every soldier is downed. Fleeing and retreating come later.
+- **Fleeing [Decided, Q36]:** a unit that reaches a map edge can leave the battle. A fled enemy counts as beaten: the player wins when no enemy is left standing on the map.
+  - **[Proposed]** Leaving costs 1 MP and needs the unit to stand on an edge tile. The rules allow it for both sides; the player's retreat (the whole squad, with consequences in the campaign) still comes later, so the HUD has no button for it yet. A fled unit is gone from the map and from both sides' memory.
 
 ### 4.9 Enemy AI [Proposed]
 
 Simple utility-based AI. It scores the options each turn: take cover, shoot, advance, flank, retreat when hurt.
 The AI uses the same `Command`s as the player.
 **[Proposed, M1]** Built so far: enemies guard until they spot a soldier, then move to tiles with a shot and cover, attack, reload and bandage. They only use what their side sees or saw ([M1 milestone](../milestones/M1-vertical-slice.md#ai-gdd-49)).
+
+**Enemy roles [Decided, Q34, Q35]:** enemies behave differently by role, so fights stop feeling the same.
+
+- **Brutes (melee) charge and flank:** they rush in, prefer tiles beside or behind a soldier (more criticals, combat.md C5) and pick on the weakest or most wounded soldier.
+- **Archers (ranged) keep their distance:** they fight from cover at their accurate range and fall back when a soldier comes close.
+- **Wounded enemies retreat:** a badly hurt enemy falls back towards a map edge, bandages, and flees when it reaches the edge (§4.8, Q36). It still shoots back when it can. Chasing it is optional.
+- **[Proposed]** The role follows the weapon (melee → brute, ranged → archer). "Badly hurt" = at most 1/3 of max HP (`balance.ts`). Archers avoid tiles within 2 tiles of a soldier. A unit can be set to **hold its ground** (never retreat), e.g. a cornered deserter.
 
 ---
 
@@ -412,3 +421,4 @@ Prototypes use CC0 fantasy asset packs (glTF). The engine is three.js (ADR-0002)
 | 2026-12-16 | Easier selection: tap a unit's figure, an enemy bar, and see-through walls in front of units                                                                                                     | §6, Q28               |
 | 2026-12-16 | Long shots fall off steeply (−10 %/tile past the effective range), skirmish maps are 22×22, squad sight stays                                                                                    | combat.md C1, Q29–Q31 |
 | 2026-12-16 | Terrain explained (preview text, tile info, bushes, legend); Look becomes Turn with an explanation; threat badges mark side/back attacks                                                         | §6, Q32, Q33          |
+| 2026-12-16 | Enemy roles: brutes charge and flank, archers keep distance, wounded enemies retreat and flee at the map edge                                                                                    | §4.8, §4.9, Q34–Q36   |

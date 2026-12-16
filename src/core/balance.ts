@@ -39,6 +39,13 @@ export const BALANCE = {
     cover: null,
     wall: null,
   },
+  /** GDD §4.8 / §4.9 (Q35, Q36): retreating and fleeing. */
+  retreat: {
+    /** A unit at or below this share of its max HP retreats (unless it holds its ground). */
+    hpFraction: 1 / 3,
+    /** MP to leave the map from an edge tile. */
+    fleeMp: 1,
+  },
   /** GDD §4.5: derived HP. Starting soldiers have ~40 HP at health 50 (combat.md C6). */
   hp: {
     base: 15,

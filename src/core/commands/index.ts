@@ -24,6 +24,7 @@ import type {
   CommandResult,
   EndTurnCommand,
   FaceCommand,
+  FleeCommand,
   GameEvent,
   MoveCommand,
   RejectReason,
@@ -63,6 +64,8 @@ function dispatch(state: GameState, command: Command): CommandResult {
       return applyReload(state, command);
     case 'bandage':
       return applyBandage(state, command);
+    case 'flee':
+      return applyFlee(state, command);
     case 'endTurn':
       return applyEndTurn(state, command);
   }
@@ -82,7 +85,10 @@ export function applyCommands(state: GameState, commands: Command[]): CommandRes
   return { ok: true, state: current, events };
 }
 
-/** GDD §4.8: won when every enemy is downed, lost when every soldier is downed. */
+/**
+ * GDD §4.8: won when no enemy is left standing (downed or fled, Q36), lost when no soldier is.
+ * Fled units are no longer in the state, so "left standing" covers both.
+ */
 export function battleStatus(state: GameState): GameStatus {
   const alive = (side: SideId) =>
     state.unitOrder.some((id) => {
@@ -346,6 +352,40 @@ function applyReload(state: GameState, command: ReloadCommand): CommandResult {
     ok: true,
     state: withUnit(state, { ...unit, loaded: true, ap: unit.ap - weapon.reloadAp }),
     events: [{ type: 'reloaded', unitId: unit.id, cost: weapon.reloadAp }],
+  };
+}
+
+/** True for tiles on the map border (GDD §4.8): units can flee from here. */
+export function isEdgeTile(state: GameState, c: Coord): boolean {
+  const { width, height } = state.map;
+  return c.x === 0 || c.y === 0 || c.x === width - 1 || c.y === height - 1;
+}
+
+/** GDD §4.8 (Q36): a unit on an edge tile leaves the battle; it is removed from the state. */
+function applyFlee(state: GameState, command: FleeCommand): CommandResult {
+  const found = ownUnit(state, command.side, command.unitId);
+  if ('error' in found) return found.error;
+  const { unit } = found;
+  if (!isEdgeTile(state, unit.pos))
+    return reject('notAtEdge', `${unit.name} must stand at the map edge to leave.`);
+  if (unit.mp < BALANCE.retreat.fleeMp)
+    return reject('notEnoughMp', `${unit.name} has too few movement points.`);
+  const units = { ...state.units };
+  delete units[unit.id];
+  const forget = (known: GameState['intel']['player']) => {
+    const next = { ...known };
+    delete next[unit.id];
+    return next;
+  };
+  return {
+    ok: true,
+    state: {
+      ...state,
+      units,
+      unitOrder: state.unitOrder.filter((id) => id !== unit.id),
+      intel: { player: forget(state.intel.player), enemy: forget(state.intel.enemy) },
+    },
+    events: [{ type: 'unitFled', unitId: unit.id, pos: { ...unit.pos } }],
   };
 }
 

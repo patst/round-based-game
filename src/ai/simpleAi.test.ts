@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyCommands,
+  attackAngle,
+  chebyshev,
   coverAgainst,
   createSkirmish,
   updateIntel,
@@ -8,7 +10,7 @@ import {
   type GameState,
   type Unit,
 } from '../core';
-import { planTurn } from './simpleAi';
+import { isRetreating, planTurn, roleOf } from './simpleAi';
 import { makeMap, makeState, makeUnit } from '../../tests/helpers';
 
 /** Enemy-turn state with intel computed like after a real command. */
@@ -208,5 +210,86 @@ describe('enemy AI (GDD §4.9, M1)', () => {
     if (!result.ok) return;
     expect(result.events.some((e) => e.type === 'moveInterrupted')).toBe(true);
     expect(commands.some((c) => c.type === 'attack' && c.targetId === 'p1')).toBe(true);
+  });
+});
+
+describe('enemy roles (GDD §4.9, Q35)', () => {
+  const open = ['..........', '..........', '..........', '..........', '..........'];
+
+  it('roles follow the weapon', () => {
+    expect(roleOf({ weapon: 'mace' })).toBe('brute');
+    expect(roleOf({ weapon: 'shortBow' })).toBe('archer');
+  });
+
+  it('a brute attacks from behind when it can', () => {
+    // Mira faces south (4); the brute comes from the south-east, so the easy tile is in front.
+    const mira = makeUnit({ id: 'p1', pos: { x: 4, y: 2 }, facing: 4 });
+    const brute = makeUnit({ id: 'e1', side: 'enemy', pos: { x: 7, y: 4 }, weapon: 'mace', mp: 8 });
+    const state = enemyTurn(open, [mira, brute]);
+    const after = play(state);
+    const pos = after.units.e1!.pos;
+    expect(chebyshev(pos, mira.pos)).toBe(1);
+    expect(attackAngle(mira, pos)).toBe('behind');
+  });
+
+  it('a brute picks on the most wounded soldier', () => {
+    const fresh = makeUnit({ id: 'p1', pos: { x: 3, y: 2 } });
+    const hurt = makeUnit({ id: 'p2', pos: { x: 5, y: 2 }, hp: 12 });
+    const brute = makeUnit({ id: 'e1', side: 'enemy', pos: { x: 4, y: 0 }, weapon: 'mace', mp: 6 });
+    const commands = planTurn(enemyTurn(open, [fresh, hurt, brute]));
+    const attacks = commands.filter((c) => c.type === 'attack');
+    expect(attacks.length).toBeGreaterThan(0);
+    expect(attacks.every((c) => c.type === 'attack' && c.targetId === 'p2')).toBe(true);
+  });
+
+  it('an archer steps away from a soldier next to it and still shoots', () => {
+    const mira = makeUnit({ id: 'p1', pos: { x: 3, y: 2 } });
+    const archer = makeUnit({ id: 'e1', side: 'enemy', pos: { x: 4, y: 2 }, mp: 6 });
+    const commands = planTurn(enemyTurn(open, [mira, archer]));
+    expect(types(commands)).toContain('attack');
+    const after = applyCommands(enemyTurn(open, [mira, archer]), commands);
+    expect(after.ok).toBe(true);
+    if (!after.ok) return;
+    expect(chebyshev(after.state.units.e1!.pos, mira.pos)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('retreat (GDD §4.8, §4.9, Q35, Q36)', () => {
+  const strip = ['.......', '.......', '.......'];
+
+  it('a badly hurt unit runs to the map edge and flees', () => {
+    const mira = makeUnit({ id: 'p1', pos: { x: 1, y: 1 } });
+    const other = makeUnit({ id: 'e2', side: 'enemy', pos: { x: 1, y: 2 }, hp: 0, downed: true });
+    const runner = makeUnit({ id: 'e1', side: 'enemy', pos: { x: 4, y: 1 }, hp: 8, mp: 6 });
+    expect(isRetreating(runner)).toBe(true);
+    const state = enemyTurn(strip, [mira, other, runner]);
+    const commands = planTurn(state);
+    expect(types(commands)).toEqual(['move', 'flee']);
+    const after = applyCommands(state, commands);
+    expect(after.ok && after.state.status).toBe('won');
+  });
+
+  it('it still shoots back when it cannot flee this turn', () => {
+    const mira = makeUnit({ id: 'p1', pos: { x: 1, y: 1 } });
+    const runner = makeUnit({ id: 'e1', side: 'enemy', pos: { x: 3, y: 1 }, hp: 8, mp: 1 });
+    const t = types(planTurn(enemyTurn(strip, [mira, runner])));
+    expect(t).not.toContain('flee');
+    expect(t).toContain('attack');
+  });
+
+  it('a unit that holds its ground never retreats', () => {
+    const mira = makeUnit({ id: 'p1', pos: { x: 1, y: 1 } });
+    const stubborn = makeUnit({
+      id: 'e1',
+      side: 'enemy',
+      pos: { x: 4, y: 1 },
+      hp: 8,
+      mp: 6,
+      holdsGround: true,
+    });
+    expect(isRetreating(stubborn)).toBe(false);
+    const t = types(planTurn(enemyTurn(strip, [mira, stubborn])));
+    expect(t).not.toContain('flee');
+    expect(t).toContain('attack');
   });
 });

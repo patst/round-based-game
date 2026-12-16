@@ -58,7 +58,7 @@ src/
     rules/threat.ts     # threat preview: who can hit a tile, own targets from a tile (GDD §6)
     scenario.ts         # scenarios: generated skirmish, fixed duel, registry (SCENARIOS)
     serialization.ts    # save/load with version check
-  ai/simpleAi.ts        # fair utility AI: guard, move to cover with a shot, attack, reload, bandage
+  ai/simpleAi.ts        # fair utility AI with roles (brute/archer), retreat and flee; guard, cover, attack, reload, bandage
   app/
     controller.ts       # tap flow, selection, move/attack preview, dispatch, enemy turn, autosave
     input.ts            # pointer/touch: tap, drag-pan, pinch/wheel zoom, hover
