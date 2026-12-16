@@ -19,6 +19,8 @@ import {
 export interface HudActions {
   endTurn(): void;
   rotate(delta: 1 | -1): void;
+  /** GDD §6 (Q37): the whole map at once, and back. */
+  toggleOverview(): void;
   toggleLook(): void;
   toggleStance(): void;
   newGame(): void;
@@ -117,6 +119,7 @@ export class Hud {
   private readonly toast: HTMLElement;
   private readonly fx: HTMLElement;
   private readonly lookButton: HTMLButtonElement;
+  private readonly overviewButton: HTMLButtonElement;
   private readonly stanceButton: HTMLButtonElement;
   private readonly bandageButton: HTMLButtonElement;
   private readonly reloadButton: HTMLButtonElement;
@@ -155,9 +158,14 @@ export class Hud {
     units.append(this.squad, this.enemies);
     topLeft.append(this.turnLabel, units);
     const camera = el('div', 'hud-camera');
+    this.overviewButton = button('⤢', 'overview', 'Show the whole map (M)', () =>
+      actions.toggleOverview(),
+    );
+    this.overviewButton.setAttribute('aria-pressed', 'false');
     camera.append(
       button('⟲', 'rotate-left', 'Rotate view left (Q)', () => actions.rotate(-1)),
       button('⟳', 'rotate-right', 'Rotate view right (E)', () => actions.rotate(1)),
+      this.overviewButton,
       button('?', 'help', 'What tiles and markers mean', () => this.toggleHelp(true)),
       button('New', 'new-game', 'Start a new game', () => actions.newGame()),
     );
@@ -333,6 +341,12 @@ export class Hud {
     overlay.addEventListener('click', () => this.toggleHelp(false));
     overlay.hidden = true;
     return overlay;
+  }
+
+  /** GDD §6 (Q37): shows whether the overview is on. */
+  setOverview(active: boolean): void {
+    this.overviewButton.classList.toggle('active', active);
+    this.overviewButton.setAttribute('aria-pressed', String(active));
   }
 
   toggleHelp(open: boolean): void {

@@ -43,6 +43,7 @@ function boot(): void {
   const hud = new Hud(hudRoot, {
     endTurn: () => void controller.endTurn(),
     rotate: (d) => controller.rotate(d),
+    toggleOverview: () => controller.toggleOverview(),
     toggleLook: () => controller.toggleLook(),
     toggleStance: () => controller.toggleStance(),
     newGame: () => {
@@ -59,6 +60,7 @@ function boot(): void {
     reload: () => controller.reload(),
   });
   const controller = new GameController(view, hud);
+  view.onOverviewChange = (active) => hud.setOverview(active);
 
   attachInput(canvas, {
     onTap: (x, y) => controller.handleTap(x, y),
@@ -66,11 +68,14 @@ function boot(): void {
     onPanStart: (x, y) => controller.panStart(x, y),
     onPan: (x, y) => controller.pan(x, y),
     onZoom: (f) => controller.zoom(f),
+    onTwist: (r) => controller.twist(r),
+    onTwistEnd: () => controller.endTwist(),
   });
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'q' || e.key === 'Q') controller.rotate(-1);
     else if (e.key === 'e' || e.key === 'E') controller.rotate(1);
+    else if (e.key === 'm' || e.key === 'M') controller.toggleOverview();
     else if (e.key === 'Enter') void controller.endTurn();
     else if (e.key === 'Escape') controller.cancel();
   });
