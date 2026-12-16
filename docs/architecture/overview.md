@@ -65,7 +65,7 @@ src/
     persistence.ts      # localStorage autosave
     debugApi.ts         # window.__rbg (read-only) for e2e tests
   render/
-    gameView.ts         # scene, terrain, fog, units, health bars, highlights, animations, picking
+    gameView.ts         # scene, terrain, fog, units, health bars, highlights, animations, picking (tiles and unit figures), see-through obstacles
     threatLayer.ts      # threat preview lines and chance badges (GDD §6)
     isoCamera.ts        # orthographic iso camera with 90° rotation and zoom
     palette.ts          # placeholder colours

@@ -14,6 +14,10 @@ export interface DebugApi {
   isBusy(): boolean;
   /** Tile centre in client (CSS pixel) coordinates. */
   tileToScreen(c: Coord): { x: number; y: number };
+  /** Screen point `height` world units above a tile centre (e.g. a unit's head at 1.0). */
+  pointToScreen(c: Coord, height: number): { x: number; y: number };
+  /** How many walls and crates are see-through now (GDD §6, Q28). */
+  seeThroughCount(): number;
   /** What the threat preview shows now (GDD §6), or null. A copy. */
   threatPreview(): ThreatOverlay | null;
 }
@@ -31,6 +35,8 @@ export function installDebugApi(controller: GameController, view: GameView): voi
     selectedUnitId: () => controller.selectedId,
     isBusy: () => controller.busy || view.isAnimating,
     tileToScreen: (c) => view.tileToScreen(c),
+    pointToScreen: (c, height) => view.pointToScreen(c, height),
+    seeThroughCount: () => view.seeThroughCount,
     threatPreview: () => structuredClone(controller.threatOverlay),
   };
 }

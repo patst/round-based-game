@@ -228,6 +228,13 @@ body {
   align-items: flex-start;
 }
 
+.hud-units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: min(100%, 720px);
+}
+
 .hud-squad {
   display: flex;
   gap: 6px;
@@ -247,6 +254,22 @@ body {
 
 .hud-portrait.active {
   outline: 2px solid var(--accent);
+}
+
+.hud-portrait.enemy {
+  border-left: 4px solid var(--danger);
+}
+
+.hud-portrait.enemy.active {
+  outline: 2px solid #ff4d4d;
+}
+
+.hud-portrait.enemy .hud-portrait-hp-fill {
+  background: #d8483d;
+}
+
+.hud-enemies[hidden] {
+  display: none;
 }
 
 .hud-portrait.downed {

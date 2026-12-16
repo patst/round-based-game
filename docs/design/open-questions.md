@@ -161,6 +161,7 @@ _No open questions right now. Every gameplay rule marked [Proposed] in the GDD s
 
 | #   | Question                                                                             | Answer                                                                                                                   | Date       |
 | --- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| Q28 | How can enemies behind obstacles be selected more easily?                            | Tap the figure (not only the tile), an enemy bar in the HUD, and see-through walls/crates in front of units              | 2026-12-16 |
 | Q27 | Do interrupted moves (stop when an enemy comes into view) apply to the enemy AI too? | Yes, both sides                                                                                                          | 2026-12-16 |
 | Q24 | Threat preview: which enemies count as "can hit"?                                    | Known enemies that could attack the tile from where they stand (no movement)                                             | 2026-12-16 |
 | Q25 | How is the threat shown?                                                             | Red lines from those enemies plus a badge with the hit-chance label and a cover shield                                   | 2026-12-16 |

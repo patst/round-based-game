@@ -47,6 +47,17 @@ const STEP_SECONDS = 0.12;
 const PROJECTILE_SECONDS_PER_TILE = 0.05;
 const PAUSE_AFTER_ATTACK = 0.35;
 const HP_CANVAS = { width: 96, height: 16 };
+/** GDD §6 [Proposed]: tap area of a unit, from the ground up to its health bar. */
+const HIT_AREA = { radius: 0.45, height: 1.6 };
+/** GDD §6 (Q28): opacity of walls and crates that stand in front of a unit. */
+const SEE_THROUGH_OPACITY = 0.28;
+
+interface Obstacle {
+  mesh: 'walls' | 'crates';
+  index: number;
+  matrix: THREE.Matrix4;
+  box: THREE.Box3;
+}
 
 interface UnitVisual {
   group: THREE.Group;
@@ -60,6 +71,8 @@ interface UnitVisual {
   hpTexture: THREE.CanvasTexture;
   hpKey: string;
   baseColor: number;
+  /** Invisible, a bit larger than the figure: tapping it selects the unit (GDD §6, Q28). */
+  hitArea: THREE.Mesh;
 }
 
 /** One running animation: `update` returns true when it is finished. */
@@ -79,6 +92,19 @@ export class GameView {
   private floorColors: number[] = [];
   private highlightMesh: THREE.InstancedMesh | null = null;
   private readonly threats = new ThreatLayer();
+  private walls: THREE.InstancedMesh | null = null;
+  private crates: THREE.InstancedMesh | null = null;
+  private ghostWalls: THREE.InstancedMesh | null = null;
+  private ghostCrates: THREE.InstancedMesh | null = null;
+  private obstacles: Obstacle[] = [];
+  private occludedKey = '';
+  private readonly hitGeometry = new THREE.CylinderGeometry(
+    HIT_AREA.radius,
+    HIT_AREA.radius,
+    HIT_AREA.height,
+    10,
+  );
+  private readonly hitMaterial = new THREE.MeshBasicMaterial({ visible: false });
   private readonly projectile: THREE.Mesh;
   private readonly units = new Map<string, UnitVisual>();
   private readonly animations: Animation[] = [];
@@ -284,6 +310,26 @@ export class GameView {
     return tile;
   }
 
+  /**
+   * GDD §6 (Q28): the unit whose figure (hit area) is under a screen point, closest to the
+   * camera first. Only units that are drawn (in the player's view) can be picked.
+   */
+  pickUnit(clientX: number, clientY: number): string | null {
+    this.setRay(clientX, clientY);
+    const areas = [...this.units.values()].filter((v) => v.group.visible).map((v) => v.hitArea);
+    const hit = this.raycaster.intersectObjects(areas, false)[0];
+    return hit ? (hit.object.userData.unitId as string) : null;
+  }
+
+  private setRay(clientX: number, clientY: number): void {
+    const rect = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.raycaster.setFromCamera(ndc, this.iso.camera);
+  }
+
   /** Ground point under a screen point (client coordinates). */
   groundPoint(clientX: number, clientY: number): THREE.Vector3 | null {
     const rect = this.canvas.getBoundingClientRect();
@@ -297,6 +343,11 @@ export class GameView {
   }
 
   /** Tile centre → client coordinates. Used by input tests (e2e). */
+  /** Screen point (client pixels) of a point `height` world units above a tile centre. */
+  pointToScreen(c: Coord, height: number): { x: number; y: number } {
+    return this.worldToScreen(new THREE.Vector3(c.x, height, c.y));
+  }
+
   tileToScreen(c: Coord): { x: number; y: number } {
     return this.worldToScreen(new THREE.Vector3(c.x, 0, c.y));
   }
@@ -376,6 +427,7 @@ export class GameView {
         a.resolve();
       }
     }
+    this.updateSeeThrough();
     this.renderer.render(this.scene, this.iso.camera);
     if (this.animations.length > 0) this.requestRender();
     else this.lastTime = 0;
@@ -452,7 +504,41 @@ export class GameView {
     }
     walls.count = wallIndex;
     crates.count = crateIndex;
-    group.add(floor, walls, crates);
+    const ghost = (mesh: THREE.InstancedMesh, color: number) => {
+      const g = new THREE.InstancedMesh(
+        mesh.geometry,
+        new THREE.MeshLambertMaterial({
+          color,
+          transparent: true,
+          opacity: SEE_THROUGH_OPACITY,
+          depthWrite: false,
+        }),
+        Math.max(1, mesh.count),
+      );
+      g.count = 0;
+      g.frustumCulled = false;
+      g.renderOrder = 2;
+      return g;
+    };
+    this.walls = walls;
+    this.crates = crates;
+    this.ghostWalls = ghost(walls, PALETTE.wall);
+    this.ghostCrates = ghost(crates, PALETTE.crate);
+    this.obstacles = [];
+    for (const [name, mesh] of [
+      ['walls', walls],
+      ['crates', crates],
+    ] as const) {
+      mesh.geometry.computeBoundingBox();
+      for (let i = 0; i < mesh.count; i++) {
+        const matrix = new THREE.Matrix4();
+        mesh.getMatrixAt(i, matrix);
+        const box = mesh.geometry.boundingBox!.clone().applyMatrix4(matrix);
+        this.obstacles.push({ mesh: name, index: i, matrix, box });
+      }
+    }
+    this.occludedKey = '';
+    group.add(floor, walls, crates, this.ghostWalls, this.ghostCrates);
     this.scene.add(group);
     this.terrain = group;
     this.floor = floor;
@@ -468,6 +554,53 @@ export class GameView {
     this.highlightMesh.count = 0;
     this.highlightMesh.renderOrder = 1;
     this.scene.add(this.highlightMesh);
+  }
+
+  /**
+   * GDD §6 (Q28): walls and crates between the camera and a drawn unit become see-through.
+   * Rays go from the unit's body and head toward the camera; the obstacles they hit are
+   * moved from the solid meshes to transparent "ghost" meshes.
+   */
+  private updateSeeThrough(): void {
+    if (!this.walls || !this.crates || !this.ghostWalls || !this.ghostCrates) return;
+    const toCamera = new THREE.Vector3();
+    this.iso.camera.getWorldDirection(toCamera).negate();
+    const ray = new THREE.Ray();
+    const occluded = new Set<Obstacle>();
+    const p = new THREE.Vector3();
+    for (const visual of this.units.values()) {
+      if (!visual.group.visible) continue;
+      for (const h of [0.5, 0.95]) {
+        p.copy(visual.group.position).setY(h);
+        ray.set(p, toCamera);
+        for (const o of this.obstacles) if (ray.intersectsBox(o.box)) occluded.add(o);
+      }
+    }
+    const key = [...occluded].map((o) => `${o.mesh}${o.index}`).join(',');
+    if (key === this.occludedKey) return;
+    this.occludedKey = key;
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    const counts = { walls: 0, crates: 0 };
+    for (const o of this.obstacles) {
+      const solid = o.mesh === 'walls' ? this.walls : this.crates;
+      const ghost = o.mesh === 'walls' ? this.ghostWalls : this.ghostCrates;
+      if (occluded.has(o)) {
+        solid.setMatrixAt(o.index, zero);
+        ghost.setMatrixAt(counts[o.mesh]++, o.matrix);
+      } else {
+        solid.setMatrixAt(o.index, o.matrix);
+      }
+    }
+    for (const mesh of [this.walls, this.crates]) mesh.instanceMatrix.needsUpdate = true;
+    this.ghostWalls.count = counts.walls;
+    this.ghostCrates.count = counts.crates;
+    this.ghostWalls.instanceMatrix.needsUpdate = true;
+    this.ghostCrates.instanceMatrix.needsUpdate = true;
+  }
+
+  /** How many walls and crates are see-through now (read-only, for tests). */
+  get seeThroughCount(): number {
+    return this.occludedKey === '' ? 0 : this.occludedKey.split(',').length;
   }
 
   private createUnitVisual(unit: Unit): UnitVisual {
@@ -519,7 +652,11 @@ export class GameView {
     hpSprite.position.y = 1.35;
     hpSprite.renderOrder = 10;
 
-    group.add(figure, facingArc, selection, hpSprite);
+    const hitArea = new THREE.Mesh(this.hitGeometry, this.hitMaterial);
+    hitArea.position.y = HIT_AREA.height / 2;
+    hitArea.userData.unitId = unit.id;
+
+    group.add(figure, facingArc, selection, hpSprite, hitArea);
     group.name = `unit:${unit.id}`;
     this.scene.add(group);
     return {
@@ -534,6 +671,7 @@ export class GameView {
       hpTexture,
       hpKey: '',
       baseColor,
+      hitArea,
     };
   }
 

@@ -116,6 +116,7 @@ All **[Proposed]**:
 - **Threat preview (2026-12-16, GDD §6, Q24–Q26):** a selected soldier shows red lines from every known enemy that could attack her tile from where it stands, with a badge over that enemy (hit-chance label, gauge, cover shield). The move preview shows the same for the destination tile, plus a crosshair badge over each enemy she could attack from there. Remembered enemies get a dashed line and an "unknown" badge. Rules: `src/core/rules/threat.ts`; drawing: `src/render/threatLayer.ts`.
 
 - **Interrupted moves (2026-12-16, GDD §4.7, Q27, I-24):** a move stops on the tile where an opposing unit that wasn't in view comes into view, for soldiers and enemies alike. Only the walked part is paid for; the unit can act again. The path is planned with the moving side's knowledge (`viewFor`). The game shows "Spotted!" over the unit. The AI thinks again after an interrupted move (moves at most twice). AI-vs-AI simulation (40 seeds): 18 won, 13 lost, 9 unfinished, about 28 rounds on average (before: 13 / 16 / 11, about 33 rounds).
+- **Easier selection (2026-12-16, GDD §6, Q28):** a tap on a unit's figure or health bar selects it (invisible hit area); an enemy bar next to the squad bar lists the enemies in sight and opens the attack panel; walls and crates in front of a unit become see-through.
 
 ## Suggested next steps
 

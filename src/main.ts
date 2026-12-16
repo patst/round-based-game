@@ -51,6 +51,7 @@ function boot(): void {
     },
     cancel: () => controller.cancel(),
     selectUnit: (id) => controller.selectUnit(id),
+    targetEnemy: (id) => controller.targetEnemy(id),
     setAimed: (aimed) => controller.setAimed(aimed),
     setBodyPart: (part) => controller.setBodyPart(part),
     attack: () => void controller.attack(),
