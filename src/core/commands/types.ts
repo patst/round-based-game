@@ -78,6 +78,8 @@ export interface EndTurnCommand {
 /** Events describe what happened. The renderer animates them; it never changes state. */
 export type GameEvent =
   | { type: 'unitMoved'; unitId: string; path: Coord[]; cost: number }
+  /** GDD §4.7 (Q27): the move stopped early because these opponents came into view. */
+  | { type: 'moveInterrupted'; unitId: string; spotted: string[] }
   | { type: 'unitFaced'; unitId: string; facing: Facing; cost: number }
   | { type: 'stanceChanged'; unitId: string; stance: Stance; cost: number }
   | { type: 'autoDucked'; unitId: string }

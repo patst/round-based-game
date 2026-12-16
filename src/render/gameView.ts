@@ -241,6 +241,15 @@ export class GameView {
           }
           break;
         }
+        case 'moveInterrupted': {
+          // GDD §4.7 (Q27): the move stopped because opponents came into view.
+          const visual = this.visible(event.unitId);
+          if (visual) {
+            this.float(visual, 'Spotted!', 'info');
+            await this.wait(PAUSE_AFTER_ATTACK);
+          }
+          break;
+        }
         case 'autoDucked': {
           const visual = this.visible(event.unitId);
           if (visual) {

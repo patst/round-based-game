@@ -1,6 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { planTurn } from '../src/ai/simpleAi';
-import { applyCommands, createDuel } from '../src/core';
+import {
+  applyCommand,
+  applyCommands,
+  createDuel,
+  reachableTiles,
+  viewFor,
+  type Coord,
+} from '../src/core';
 import { collectPageErrors, getState, startGame, tapTile, waitIdle } from './helpers';
 
 /**
@@ -160,6 +167,40 @@ test.describe('M1: combat', () => {
     await tapTile(page, testInfo, { x: 3, y: 2 });
     await waitIdle(page);
     expect((await preview())?.to).toEqual({ x: 3, y: 2 });
+    expect(errors).toEqual([]);
+  });
+  test('a move stops when an enemy comes into view (GDD §4.7, Q27)', async ({ page }, testInfo) => {
+    const errors = collectPageErrors(page);
+    await startGame(page, 1);
+    const state = await getState(page);
+    const mira = state.units.p1!;
+    const viewport = page.viewportSize()!;
+    // Find a tile on screen whose move the rules core interrupts (computed with the real rules).
+    let pick: { to: Coord; stop: Coord } | null = null;
+    for (const node of Object.values(reachableTiles(viewFor(state, 'player'), mira))) {
+      const result = applyCommand(state, {
+        type: 'move',
+        side: 'player',
+        unitId: 'p1',
+        to: node.pos,
+      });
+      if (!result.ok || !result.events.some((e) => e.type === 'moveInterrupted')) continue;
+      const p = await page.evaluate((c) => window.__rbg!.tileToScreen(c), node.pos);
+      if (p.x < viewport.width * 0.1 || p.x > viewport.width * 0.9) continue;
+      if (p.y < viewport.height * 0.25 || p.y > viewport.height * 0.6) continue;
+      pick = { to: node.pos, stop: result.state.units.p1!.pos };
+      break;
+    }
+    expect(pick, 'a tile whose move is interrupted').not.toBeNull();
+
+    await tapTile(page, testInfo, pick!.to);
+    await tapTile(page, testInfo, pick!.to);
+    await expect(page.getByText('Spotted!')).toBeVisible();
+    await waitIdle(page);
+    const after = await getState(page);
+    expect(after.units.p1!.pos).toEqual(pick!.stop);
+    expect(after.units.p1!.pos).not.toEqual(pick!.to);
+    expect(after.units.p1!.mp).toBeGreaterThan(0);
     expect(errors).toEqual([]);
   });
   test('tapping an enemy figure, not only its tile, opens the attack panel (GDD §6, Q28)', async ({

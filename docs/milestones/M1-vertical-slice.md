@@ -26,7 +26,7 @@ References are to `docs/design/game-design.md` (GDD) and `docs/design/combat.md`
 - **Line of sight** runs from tile centre to tile centre. Walls block it. Cover crates and units don't. If the line passes exactly through a corner, it is blocked only if both tiles beside the corner are walls.
 - **Fog:** the player sees enemy units only while one of their soldiers sees them. Terrain is always visible (the sector map is known from the strategic layer); tiles that no soldier sees are drawn darker.
 - **Last known positions:** each side remembers where it last saw each enemy. The AI uses this memory instead of the true positions (fairness, ADR-0003 `viewFor`).
-- **Known limitation:** a hidden enemy still blocks its tile. A move through it is rejected, which reveals that something is there. Interrupting a move when an enemy comes into view is a later feature.
+- **Known limitation (fixed after M1):** a hidden enemy blocked its tile, and a move through it was rejected, which revealed that something was there. Since 2026-12-16 moves stop when an enemy comes into view (see below).
 
 ### Cover (GDD §4.1, combat.md C1)
 
@@ -115,11 +115,11 @@ All **[Proposed]**:
 
 - **Threat preview (2026-12-16, GDD §6, Q24–Q26):** a selected soldier shows red lines from every known enemy that could attack her tile from where it stands, with a badge over that enemy (hit-chance label, gauge, cover shield). The move preview shows the same for the destination tile, plus a crosshair badge over each enemy she could attack from there. Remembered enemies get a dashed line and an "unknown" badge. Rules: `src/core/rules/threat.ts`; drawing: `src/render/threatLayer.ts`.
 
+- **Interrupted moves (2026-12-16, GDD §4.7, Q27, I-24):** a move stops on the tile where an opposing unit that wasn't in view comes into view, for soldiers and enemies alike. Only the walked part is paid for; the unit can act again. The path is planned with the moving side's knowledge (`viewFor`). The game shows "Spotted!" over the unit. The AI thinks again after an interrupted move (moves at most twice). AI-vs-AI simulation (40 seeds): 18 won, 13 lost, 9 unfinished, about 28 rounds on average (before: 13 / 16 / 11, about 33 rounds).
 - **Easier selection (2026-12-16, GDD §6, Q28):** a tap on a unit's figure or health bar selects it (invisible hit area); an enemy bar next to the squad bar lists the enemies in sight and opens the attack panel; walls and crates in front of a unit become see-through.
 
 ## Suggested next steps
 
 1. Playtest the numbers (especially aimed vs snap, I-22), then mark them [Decided] in the GDD/combat.md.
-2. Interrupt a move when an enemy comes into view.
-3. CC0 low-poly assets and simple animations.
-4. Milestone 2: strategic layer (GDD §8).
+2. CC0 low-poly assets and simple animations.
+3. Milestone 2: strategic layer (GDD §8).

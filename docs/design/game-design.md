@@ -240,6 +240,10 @@ Combat has its own design document: [combat.md](combat.md). Its decided rules so
 - The AI follows the same rules: it does not see through fog. This matters for fairness and for multiplayer later.
 - **[Proposed, M1]** Sight range = 6 + perception / 10 tiles, all around. Line of sight from tile centre to tile centre. The terrain is always visible (the sector map is known); only units are hidden. Each side remembers where it last saw each enemy. Details: [M1 milestone](../milestones/M1-vertical-slice.md#line-of-sight-and-fog-gdd-47).
 
+- **Interrupted moves [Decided]:** a move stops on the tile where an opposing unit that the moving side did not see at the start of the move comes into view. This applies to both sides, soldiers and enemy AI (Q27). The unit keeps its remaining MP and AP and may act again.
+  - **[Proposed]** Only the tiles actually walked are paid for (half MP rounded up for the walked part). The look direction is free after an interrupted move, as after any move. Downed units don't interrupt.
+  - **[Proposed]** The path is planned with what the moving side knows (`viewFor`): hidden units don't steer it. If the next tile is taken by a unit the side still can't see, the move stops before that tile.
+
 ### 4.8 Victory and defeat in a sector [Proposed]
 
 - **Win:** all enemies are eliminated or flee.
@@ -400,4 +404,5 @@ Prototypes use CC0 fantasy asset packs (glTF). The engine is three.js (ADR-0002)
 | 2026-12-04 | Aimed attacks get a bigger hit bonus than snap attacks (+30 % proposed)                                                                                                                          | combat.md C1, Q22 |
 | 2026-12-04 | A soldier who auto-ducked may stand up for free at the start of their next turn                                                                                                                  | combat.md C8, Q23 |
 | 2026-12-16 | Threat preview: lines and chance badges from enemies that can attack a selected soldier; the move preview adds the destination's threat and own targets                                          | §6, Q24–Q26       |
+| 2026-12-16 | A move stops when an enemy that wasn't in view comes into view, for both sides                                                                                                                   | §4.7, Q27, I-24   |
 | 2026-12-16 | Easier selection: tap a unit's figure, an enemy bar, and see-through walls in front of units                                                                                                     | §6, Q28           |

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, applyCommands } from './index';
+import { sideCanSee } from '../rules/visibility';
 import { makeAttributes, makeMap, makeState, makeUnit } from '../../../tests/helpers';
 
 function setup() {
@@ -112,6 +113,89 @@ describe('move command', () => {
       { type: 'move', side: 'player', unitId: 'p1', to: { x: 1, y: 0 } },
     );
     expect(result).toMatchObject({ ok: false, reason: 'gameOver' });
+  });
+});
+
+describe('interrupted moves (GDD §4.7, Q27)', () => {
+  // A wall hides the bandit at (2,0) from the corridor below it until Mira passes its end.
+  const map = makeMap([
+    '.........', //
+    '###......',
+    '.........',
+  ]);
+  const mira = makeUnit({
+    id: 'p1',
+    pos: { x: 0, y: 2 },
+    attributes: makeAttributes({ agility: 100 }),
+  }); // 8 MP
+  const bandit = makeUnit({ id: 'e1', side: 'enemy', pos: { x: 2, y: 0 } });
+  const move = { type: 'move', side: 'player', unitId: 'p1', to: { x: 8, y: 2 } } as const;
+  /** First x on the corridor from which the bandit is in sight. */
+  const firstSeenX = () => {
+    for (let x = 0; x <= 8; x++) {
+      const probe = makeState(map, [{ ...mira, pos: { x, y: 2 } }, bandit]);
+      if (sideCanSee(probe, 'player', bandit.pos)) return x;
+    }
+    return -1;
+  };
+
+  it('stops on the tile where a hidden enemy comes into view and pays only for that part', () => {
+    const stopX = firstSeenX();
+    expect(stopX).toBeGreaterThan(0);
+    expect(stopX).toBeLessThan(8);
+    const result = applyCommand(makeState(map, [mira, bandit]), move);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const p1 = result.state.units.p1!;
+    expect(p1.pos).toEqual({ x: stopX, y: 2 });
+    expect(p1.mp).toBe(8 - stopX);
+    expect(p1.freeFacing).toBe(true);
+    expect(result.events).toEqual([
+      {
+        type: 'unitMoved',
+        unitId: 'p1',
+        cost: stopX,
+        path: Array.from({ length: stopX + 1 }, (_, x) => ({ x, y: 2 })),
+      },
+      { type: 'moveInterrupted', unitId: 'p1', spotted: ['e1'] },
+    ]);
+    expect(result.state.intel.player.e1).toEqual(bandit.pos);
+    // The remaining MP can be used: the same order again goes all the way now.
+    const again = applyCommand(result.state, move);
+    expect(again.ok && again.state.units.p1!.pos).toEqual({ x: 8, y: 2 });
+    expect(again.ok && again.events.some((e) => e.type === 'moveInterrupted')).toBe(false);
+  });
+
+  it('enemies already in view, downed enemies and own units do not interrupt', () => {
+    const inView = makeUnit({ id: 'e2', side: 'enemy', pos: { x: 8, y: 0 } });
+    const downed = { ...bandit, downed: true };
+    const friend = makeUnit({ id: 'p2', pos: { x: 3, y: 0 } });
+    const result = applyCommand(makeState(map, [mira, downed, inView, friend]), move);
+    expect(result.ok && result.state.units.p1!.pos).toEqual({ x: 8, y: 2 });
+  });
+
+  it('no interrupt when the enemy comes into view on the last tile', () => {
+    const stopX = firstSeenX();
+    const result = applyCommand(makeState(map, [mira, bandit]), {
+      ...move,
+      to: { x: stopX, y: 2 },
+    });
+    expect(result.ok && result.events.map((e) => e.type)).toEqual(['unitMoved']);
+  });
+
+  it('plans the path with what the side knows: a hidden enemy does not steer it', () => {
+    // The hidden bandit stands on the shortest path; the planned path goes through it,
+    // and the move stops when the bandit comes into view, before reaching its tile.
+    const blocker = makeUnit({ id: 'e1', side: 'enemy', pos: { x: 7, y: 2 } });
+    const longMap = makeMap(['.........', '.........', '.........']);
+    const far = makeUnit({ ...mira, attributes: makeAttributes({ agility: 100, perception: 0 }) });
+    const state = makeState(longMap, [{ ...far, pos: { x: 0, y: 2 } }, blocker]);
+    expect(sideCanSee(state, 'player', blocker.pos)).toBe(false); // 7 tiles > sight 6
+    const result = applyCommand(state, move);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.state.units.p1!.pos).toEqual({ x: 1, y: 2 });
+    expect(result.events[1]).toEqual({ type: 'moveInterrupted', unitId: 'p1', spotted: ['e1'] });
   });
 });
 

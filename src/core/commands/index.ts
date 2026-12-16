@@ -1,5 +1,5 @@
 import { BALANCE } from '../balance';
-import { DIRECTIONS, chebyshev, facingToward } from '../grid';
+import { DIRECTIONS, chebyshev, coordKey, facingToward, unitAt } from '../grid';
 import { RngCursor } from '../rng';
 import { refreshBudget } from '../rules/budget';
 import {
@@ -14,9 +14,9 @@ import {
   willAutoDuck,
   type AttackBlock,
 } from '../rules/combat';
-import { planMove } from '../rules/pathfinding';
-import { updateIntel } from '../rules/visibility';
-import type { BodyPart, GameState, GameStatus, SideId, Unit } from '../types';
+import { halfToMp, pathTo, reachableTiles } from '../rules/pathfinding';
+import { updateIntel, viewFor, visibleEnemyIds } from '../rules/visibility';
+import type { BodyPart, Coord, GameState, GameStatus, SideId, Unit } from '../types';
 import type {
   AttackCommand,
   BandageCommand,
@@ -127,25 +127,46 @@ function applyMove(state: GameState, command: MoveCommand): CommandResult {
   if ('error' in found) return found.error;
   const { unit } = found;
 
-  const plan = planMove(state, unit, command.to);
-  if (!plan) return reject('unreachable', `${unit.name} can't reach that tile.`);
-  if (plan.cost > unit.mp)
-    return reject('notEnoughMp', `${unit.name} has too few movement points.`);
+  // GDD §4.7 [Proposed]: the path is planned with what the moving side knows.
+  const known = viewFor(state, command.side);
+  const reach = reachableTiles(known, unit);
+  const path = pathTo(reach, command.to);
+  if (!path || path.length < 2) return reject('unreachable', `${unit.name} can't reach that tile.`);
 
-  const last = plan.path[plan.path.length - 1]!;
-  const beforeLast = plan.path[plan.path.length - 2]!;
+  // GDD §4.7 (Q27): walk step by step; stop when an opponent comes into view.
+  const seenAtStart = new Set(visibleEnemyIds(state, command.side));
+  const walked: Coord[] = [path[0]!];
+  let interrupt: Extract<GameEvent, { type: 'moveInterrupted' }> | null = null;
+  for (let i = 1; i < path.length; i++) {
+    const next = path[i]!;
+    // A unit the side can't see blocks the tile: stop before it. (Rare: units next to a
+    // moving unit are in its sight, so they are normally spotted first.)
+    if (unitAt(state, next)) break;
+    walked.push(next);
+    const probe = withUnit(state, { ...unit, pos: next });
+    const spotted = visibleEnemyIds(probe, command.side).filter(
+      (id) => !seenAtStart.has(id) && !state.units[id]!.downed,
+    );
+    if (spotted.length > 0 && i < path.length - 1) {
+      interrupt = { type: 'moveInterrupted', unitId: unit.id, spotted };
+      break;
+    }
+  }
+  if (walked.length < 2) return reject('unreachable', `${unit.name} can't reach that tile.`);
+
+  const last = walked[walked.length - 1]!;
+  const beforeLast = walked[walked.length - 2]!;
+  const cost = halfToMp(reach[coordKey(last)]!.half);
   const moved: Unit = {
     ...unit,
     pos: { x: last.x, y: last.y },
-    mp: unit.mp - plan.cost,
+    mp: unit.mp - cost,
     facing: facingToward(beforeLast, last, unit.facing),
     freeFacing: true,
   };
-  return {
-    ok: true,
-    state: withUnit(state, moved),
-    events: [{ type: 'unitMoved', unitId: unit.id, path: plan.path, cost: plan.cost }],
-  };
+  const events: GameEvent[] = [{ type: 'unitMoved', unitId: unit.id, path: walked, cost }];
+  if (interrupt) events.push(interrupt);
+  return { ok: true, state: withUnit(state, moved), events };
 }
 
 /** GDD §6 / Q21: choosing the look direction is free right after a move, otherwise 1 MP. */
