@@ -84,7 +84,7 @@ All **[Proposed]**:
 - Leg wounds: −1 MP at once and on every later turn.
 - Bleeding can down a unit.
 - Downed units keep blocking their tile and can't be attacked.
-- The attack preview's exact numbers are shown by a **123** toggle button in the attack panel instead of a long press: it works the same with touch and mouse and is easier to discover.
+- The attack preview's exact numbers are shown by a **Details** toggle button in the attack panel (first labelled "123", renamed 2026-12-16) instead of a long press: it works the same with touch and mouse and is easier to discover.
 - Hidden units still block movement (see LOS limitation).
 - Old (version 1) saves are discarded.
 

@@ -3,6 +3,7 @@ import { planTurn } from '../ai/simpleAi';
 import {
   applyCommand,
   attackBlock,
+  attackHint,
   bandageApCost,
   chebyshev,
   coordKey,
@@ -420,9 +421,11 @@ export class GameController {
     const target = this.attackTargetId ? this.view.units[this.attackTargetId] : undefined;
     if (!unit || !target || target.downed || !this.isPlayerTurn) return null;
     const options = { aimed: this.attackAimed, bodyPart: this.attackPart };
+    const preview = previewAttack(this.state, unit, target, options);
     return {
       target,
-      preview: previewAttack(this.state, unit, target, options),
+      preview,
+      hint: attackHint(unit, preview),
       aimed: this.attackAimed,
       bodyPart: this.attackPart,
     };

@@ -2,6 +2,7 @@ import {
   BALANCE,
   damageLabel,
   hitLabel,
+  type AttackHint,
   type AttackPreview,
   type BodyPart,
   type GameState,
@@ -32,6 +33,8 @@ export interface HudActions {
 export interface AttackPanelView {
   target: Unit;
   preview: AttackPreview;
+  /** Why the attack is blocked, if it is (combat.md C9). */
+  hint: AttackHint | null;
   aimed: boolean;
   bodyPart: BodyPart;
 }
@@ -53,12 +56,15 @@ export interface HudView {
 /** How long the attack panel ignores input after it opens (ghost-click guard). */
 const ATTACK_PANEL_ARMING_MS = 400;
 
-const BLOCK_TEXT: Record<NonNullable<AttackPreview['blocked']>, string> = {
+const BLOCK_TEXT: Record<AttackHint, string> = {
   attackerDowned: 'is down',
   sameSide: 'is an ally',
   targetDowned: 'is already down',
   notEnoughAp: 'Not enough AP',
+  noApLeft: 'No AP left this turn',
   notLoaded: 'Reload first',
+  tooFewApToReload: 'Too few AP to reload this turn',
+  reloadThenTooFewAp: 'Reload first, then too few AP to attack this turn',
   outOfRange: 'Out of range',
   noLineOfSight: 'No line of sight',
 };
@@ -183,7 +189,7 @@ export class Hud {
     this.details = el('div', 'hud-details', { 'data-testid': 'attack-details' });
     this.blockedText = el('div', 'hud-blocked', { 'data-testid': 'attack-blocked' });
     const confirm = el('div', 'hud-row');
-    this.numbersButton = button('123', 'attack-numbers', 'Show exact numbers', () => {
+    this.numbersButton = button('Details', 'attack-numbers', 'Show exact numbers', () => {
       this.showNumbers = !this.showNumbers;
       this.details.hidden = !this.showNumbers;
       this.numbersButton.classList.toggle('active', this.showNumbers);
@@ -403,10 +409,11 @@ export class Hud {
       .join(', ');
     this.details.textContent = `Hit ${preview.hitChance} % (${terms}). Damage ${preview.damage.min}–${preview.damage.max}, up to ${preview.maxDamage}. Critical ${preview.critChance} %.`;
     this.details.hidden = !this.showNumbers;
-    const blocked = preview.blocked
-      ? preview.blocked === 'attackerDowned' || preview.blocked === 'targetDowned'
-        ? `${target.name} ${BLOCK_TEXT[preview.blocked]}`
-        : BLOCK_TEXT[preview.blocked]
+    const hint = attack.hint;
+    const blocked = hint
+      ? hint === 'attackerDowned' || hint === 'targetDowned'
+        ? `${target.name} ${BLOCK_TEXT[hint]}`
+        : BLOCK_TEXT[hint]
       : '';
     this.blockedText.textContent = blocked;
     this.blockedText.hidden = !blocked;

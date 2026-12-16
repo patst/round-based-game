@@ -49,6 +49,7 @@ test.describe('M1: combat', () => {
     await expect(page.getByTestId('crit-icon')).toBeVisible();
 
     // Exact numbers only on request.
+    await expect(page.getByTestId('attack-numbers')).toHaveText('Details');
     await page.getByTestId('attack-numbers').click();
     await expect(page.getByTestId('attack-details')).toContainText('Hit ');
 
