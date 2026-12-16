@@ -85,11 +85,25 @@ The version shown in the game comes from `APP_VERSION` (set by the workflow) or 
 
 ## Deployment (hosting the game on the web)
 
-The build in `dist/` is a static site with relative paths, so it works from any folder or sub-path.
+The game runs on **GitHub Pages** for free (ADR-0006). The build in `dist/` is a static site with relative paths, so it works from any sub-path.
 
-- **GitHub Pages:** needs a public repository or a paid plan for private ones. Add a workflow that uploads `dist/` with `actions/upload-pages-artifact` and deploys with `actions/deploy-pages`, then enable Pages (Settings → Pages → Source: GitHub Actions).
-- **Any static host** (Netlify, Cloudflare Pages, an nginx folder, itch.io as an HTML5 game): upload the contents of `dist/`.
-- **PWA / offline** (GDD §1.2) is not built yet; it comes with a later milestone (manifest + service worker).
+| What           | URL                                                            | Workflow                           |
+| -------------- | -------------------------------------------------------------- | ---------------------------------- |
+| Latest `main`  | https://patst.github.io/round-based-game/                      | `.github/workflows/pages.yml`      |
+| A pull request | https://patst.github.io/round-based-game/pr-preview/pr-NUMBER/ | `.github/workflows/pr-preview.yml` |
+
+- Both workflows push to the generated **`gh-pages`** branch. Never edit it by hand. `main` goes to the branch root; PR previews go to `pr-preview/pr-<number>/`, and the deploy of `main` keeps that folder.
+- A PR preview is deployed when the PR is opened and on every push to it. A bot comment on the PR links to it. It is removed when the PR is closed or merged.
+- Pull requests from forks get no preview (their token can't push here).
+- Each PR preview keeps its own autosave, so playing a preview doesn't touch the save of the main game.
+- Pages may take a minute or two after the workflow finishes before the new build shows up.
+- The repository must stay public to use Pages for free.
+
+**One-time repository setup:** Settings → Pages → Build and deployment → Source **Deploy from a branch**, branch **`gh-pages`**, folder **`/ (root)`**. The branch exists after the first run of either workflow (run "Deploy to GitHub Pages" by hand from the Actions tab if needed).
+
+Other static hosts (Netlify, Cloudflare Pages, itch.io as an HTML5 game) also work: upload the contents of `dist/`.
+
+**PWA / offline** (GDD §1.2) is not built yet; it comes with a later milestone (manifest + service worker).
 
 ## Troubleshooting
 
