@@ -6,10 +6,11 @@ import { coordKey, halfToMp, reachableTiles, type Coord, type GameState } from '
  * window.__rbg (src/app/debugApi.ts) is used read-only: to find tile positions and read state.
  */
 
-export async function startGame(page: Page, seed = 42): Promise<void> {
-  await page.goto(`/?seed=${seed}`);
+export async function startGame(page: Page, seed = 42, scenario = 'skirmish'): Promise<void> {
+  const url = `/?scenario=${scenario}&seed=${seed}`;
+  await page.goto(url);
   await page.evaluate(() => window.localStorage.clear());
-  await page.goto(`/?seed=${seed}`);
+  await page.goto(url);
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   await waitIdle(page);
 }

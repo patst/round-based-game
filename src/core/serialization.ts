@@ -5,7 +5,13 @@ import type { GameState } from './types';
  * When the GameState shape changes: bump `version` in types.ts and add a migration here.
  */
 
-export const CURRENT_VERSION = 1 as const;
+/**
+ * Version history:
+ * - 1 (M0): no combat fields.
+ * - 2 (M1): weapons, armor, wounds, downed, intel. Version 1 saves are rejected (no migration:
+ *   M0 had no progress worth keeping, docs/milestones/M1-vertical-slice.md).
+ */
+export const CURRENT_VERSION = 2 as const;
 
 export function serializeState(state: GameState): string {
   return JSON.stringify(state);
@@ -35,7 +41,8 @@ export function deserializeState(text: string): GameState {
     typeof candidate.units !== 'object' ||
     !Array.isArray(candidate.unitOrder) ||
     !candidate.turn ||
-    !candidate.rng
+    !candidate.rng ||
+    !candidate.intel
   ) {
     throw new SaveFormatError('Save data is incomplete.');
   }

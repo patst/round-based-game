@@ -9,7 +9,7 @@ import {
   waitIdle,
 } from './helpers';
 
-test.describe('M0: isometric map with tap-to-move', () => {
+test.describe('M0/M1: isometric map with tap-to-move', () => {
   test('loads the game without errors and shows the HUD', async ({ page }) => {
     const errors = collectPageErrors(page);
     await startGame(page);
@@ -24,7 +24,17 @@ test.describe('M0: isometric map with tap-to-move', () => {
 
   test('touch targets are at least 44 px', async ({ page }) => {
     await startGame(page);
-    for (const id of ['end-turn', 'look', 'stance', 'rotate-left', 'rotate-right', 'new-game']) {
+    for (const id of [
+      'end-turn',
+      'look',
+      'stance',
+      'bandage',
+      'rotate-left',
+      'rotate-right',
+      'new-game',
+      'squad-p1',
+      'squad-p2',
+    ]) {
       const box = await page.getByTestId(id).boundingBox();
       expect(box, id).not.toBeNull();
       expect(box!.width, id).toBeGreaterThanOrEqual(44);
@@ -61,23 +71,28 @@ test.describe('M0: isometric map with tap-to-move', () => {
     expect(await page.evaluate(() => window.__rbg!.selectedUnitId())).toBe('p2');
   });
 
-  test('ending the turn lets the enemy move and starts round 2', async ({ page }) => {
+  test('the squad bar selects soldiers (portraits, GDD §6)', async ({ page }) => {
     await startGame(page);
-    const before = await getState(page);
+    await page.getByTestId('squad-p2').click();
+    await expect(page.getByTestId('unit-name')).toHaveText('Bren');
+    await expect(page.getByTestId('unit-weapon')).toHaveText('Crossbow');
+    await page.getByTestId('squad-p1').click();
+    await expect(page.getByTestId('unit-name')).toHaveText('Mira');
+  });
+
+  test('ending the turn runs the enemy turn and starts round 2', async ({ page }) => {
+    await startGame(page);
     await page.getByTestId('end-turn').click();
     await expect(page.getByTestId('turn-label')).toHaveText('Round 2 · Your turn', {
       timeout: 15_000,
     });
     await waitIdle(page);
     const after = await getState(page);
-    const dist = (s: typeof before) =>
-      Math.max(
-        Math.abs(s.units.e1!.pos.x - s.units.p1!.pos.x),
-        Math.abs(s.units.e1!.pos.y - s.units.p1!.pos.y),
-      );
-    expect(dist(after)).toBeLessThan(dist(before));
     // GDD §4.3.2: up to 2 unused MP carry over (Mira had 6 and did not move).
     expect(after.units.p1!.mp).toBe(8);
+    // GDD §4.7: the enemies haven't spotted the squad yet, so they hold their positions.
+    const start = await page.evaluate(() => window.__rbg!.getState());
+    expect(start.units.e1!.pos).toEqual(after.units.e1!.pos);
   });
 
   test('rotating the camera keeps tile picking correct', async ({ page }, testInfo) => {

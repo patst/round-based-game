@@ -16,7 +16,14 @@ export interface Coord {
  */
 export type Facing = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
-export type TileKind = 'grass' | 'rough' | 'wall';
+/**
+ * Tile kinds. GDD §4.1:
+ * - grass: walkable, cost 1
+ * - rough: walkable, cost 2
+ * - cover: crate or low wall — half cover, not walkable, does not block sight (M1)
+ * - wall: full cover, not walkable, blocks sight
+ */
+export type TileKind = 'grass' | 'rough' | 'cover' | 'wall';
 
 export interface Tile {
   kind: TileKind;
@@ -43,6 +50,15 @@ export interface Attributes {
 
 export type Stance = 'standing' | 'ducked';
 
+/** combat.md C3. */
+export type BodyPart = 'head' | 'torso' | 'legs';
+
+/** Keys of BALANCE.weapons (combat.md C2). */
+export type WeaponId = 'shortBow' | 'crossbow' | 'sword' | 'mace';
+
+/** Armor percentage per body part (combat.md C4). */
+export type ArmorValues = Record<BodyPart, number>;
+
 export interface Unit {
   id: string;
   name: string;
@@ -61,6 +77,22 @@ export interface Unit {
   load: number;
   /** True right after a move: choosing the look direction is free (GDD §6, Q21). */
   freeFacing: boolean;
+  weapon: WeaponId;
+  /** False after a shot with a weapon that needs reloading (crossbow). */
+  loaded: boolean;
+  armor: ArmorValues;
+  /** Untreated bleeding wounds (0–3). GDD §4.6. */
+  bleeding: number;
+  /** Leg wounds this battle; each costs 1 MP per turn (combat.md C3). */
+  legWounds: number;
+  /** Bandages carried (GDD §5.5). */
+  bandages: number;
+  /** At 0 HP the unit is downed for the rest of the battle (GDD §5.3). */
+  downed: boolean;
+  /** Auto-duck already used since this unit's own turn started (combat.md C8). */
+  autoDuckUsed: boolean;
+  /** Auto-ducked during the last enemy turn: standing up is free this turn (combat.md C8, Q23). */
+  freeStandUp: boolean;
 }
 
 export interface TurnState {
@@ -78,9 +110,15 @@ export interface RngState {
 
 export type GameStatus = 'playing' | 'won' | 'lost';
 
+/**
+ * What each side knows about enemy units it can't see right now (GDD §4.7):
+ * the last position where it saw them. Keyed by side, then unit id.
+ */
+export type Intel = Record<SideId, Record<string, Coord>>;
+
 export interface GameState {
   /** Save format version. Bump and migrate in serialization.ts when the shape changes. */
-  version: 1;
+  version: 2;
   map: MapData;
   units: Record<string, Unit>;
   /** Stable order for iteration (AI order, UI lists). */
@@ -88,4 +126,6 @@ export interface GameState {
   turn: TurnState;
   rng: RngState;
   status: GameStatus;
+  /** Last known enemy positions per side (fog of war, GDD §4.7). */
+  intel: Intel;
 }

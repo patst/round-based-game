@@ -138,6 +138,7 @@ The enemy does not attack sectors the player owns. A captured sector stays captu
 
 - An isometric tile grid, roughly 20×20 to 40×40 tiles. Each sector type has a hand-made template, varied by procedural changes.
 - Tile properties: walkable, movement cost, cover (none/half/full), blocks line of sight.
+- **[Proposed, M1]** Tile kinds: grass (cost 1), rough (cost 2), cover — crates or low walls (half cover, not walkable, doesn't block sight), wall (full cover, blocks sight). How cover is decided: [M1 milestone](../milestones/M1-vertical-slice.md#cover-gdd-41-combatmd-c1).
 - **Height [Decided: later, not in Milestone 1].** Maps are flat at first. Each tile already stores a height value (0), so hills, walls and towers can be added later without changing the data format.
 - Interactable objects: crates, doors, terminals.
 
@@ -237,16 +238,19 @@ Combat has its own design document: [combat.md](combat.md). Its decided rules so
 - Every soldier has a sight radius. The player sees only what their soldiers see. Tiles that were seen earlier show the terrain but not the units on it.
 - Walls and full cover block line of sight. Half cover does not.
 - The AI follows the same rules: it does not see through fog. This matters for fairness and for multiplayer later.
+- **[Proposed, M1]** Sight range = 6 + perception / 10 tiles, all around. Line of sight from tile centre to tile centre. The terrain is always visible (the sector map is known); only units are hidden. Each side remembers where it last saw each enemy. Details: [M1 milestone](../milestones/M1-vertical-slice.md#line-of-sight-and-fog-gdd-47).
 
 ### 4.8 Victory and defeat in a sector [Proposed]
 
 - **Win:** all enemies are eliminated or flee.
 - **Lose:** all soldiers are downed or killed, or the player retreats. A soldier can only retreat from a map edge tile.
+- **[Proposed, M1]** Built so far: won when every enemy is downed, lost when every soldier is downed. Fleeing and retreating come later.
 
 ### 4.9 Enemy AI [Proposed]
 
 Simple utility-based AI. It scores the options each turn: take cover, shoot, advance, flank, retreat when hurt.
 The AI uses the same `Command`s as the player.
+**[Proposed, M1]** Built so far: enemies guard until they spot a soldier, then move to tiles with a shot and cover, attack, reload and bandage. They only use what their side sees or saw ([M1 milestone](../milestones/M1-vertical-slice.md#ai-gdd-49)).
 
 ---
 
@@ -339,7 +343,7 @@ Prototypes use CC0 fantasy asset packs (glTF). The engine is three.js (ADR-0002)
 ## 8. Scope plan [Proposed]
 
 1. **Milestone 0 — Tech spike:** an isometric grid rendered on a phone, tap-to-move with a path preview. **Done** — see [docs/milestones/M0-tech-spike.md](../milestones/M0-tech-spike.md).
-2. **Milestone 1 — Vertical slice:** one tactical battle. 1 to 2 soldiers against 3 to 4 enemies. Move, shoot, cover, LOS, a basic AI, win and lose.
+2. **Milestone 1 — Vertical slice:** one tactical battle. 1 to 2 soldiers against 3 to 4 enemies. Move, shoot, cover, LOS, a basic AI, win and lose. **Built** — see [docs/milestones/M1-vertical-slice.md](../milestones/M1-vertical-slice.md).
 3. **Milestone 2 — Strategic layer:** a map with 5 to 8 sectors, conquering them, recruiting one more soldier.
 4. **Milestone 3 — Progression and economy.**
 5. **Later:** multiplayer (hotseat first, then online).
@@ -386,3 +390,6 @@ Prototypes use CC0 fantasy asset packs (glTF). The engine is three.js (ADR-0002)
 | 2026-12-03 | Weapons modernise in steps (steel → early gunpowder → flintlock → rifles)                                                                                                                        | §1.4, I-10        |
 | 2026-12-03 | Strategic map is turn-based                                                                                                                                                                      | §3.3, Q1          |
 | 2026-12-03 | 0 HP means downed, then injured (no permadeath)                                                                                                                                                  | §5.3, Q9          |
+| 2026-12-04 | Milestone 1 built; proposed numbers for LOS, cover, attacks, bleeding, bandages and AI in docs/milestones/M1-vertical-slice.md                                                                   | §4, §8            |
+| 2026-12-04 | Aimed attacks get a bigger hit bonus than snap attacks (+30 % proposed)                                                                                                                          | combat.md C1, Q22 |
+| 2026-12-04 | A soldier who auto-ducked may stand up for free at the start of their next turn                                                                                                                  | combat.md C8, Q23 |
