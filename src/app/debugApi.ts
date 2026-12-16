@@ -1,5 +1,6 @@
 import type { Coord, GameState } from '../core';
 import type { GameView } from '../render/gameView';
+import type { ThreatOverlay } from '../render/threatLayer';
 import type { GameController } from './controller';
 
 /**
@@ -13,6 +14,8 @@ export interface DebugApi {
   isBusy(): boolean;
   /** Tile centre in client (CSS pixel) coordinates. */
   tileToScreen(c: Coord): { x: number; y: number };
+  /** What the threat preview shows now (GDD §6), or null. A copy. */
+  threatPreview(): ThreatOverlay | null;
 }
 
 declare global {
@@ -28,5 +31,6 @@ export function installDebugApi(controller: GameController, view: GameView): voi
     selectedUnitId: () => controller.selectedId,
     isBusy: () => controller.busy || view.isAnimating,
     tileToScreen: (c) => view.tileToScreen(c),
+    threatPreview: () => structuredClone(controller.threatOverlay),
   };
 }

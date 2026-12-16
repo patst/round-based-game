@@ -111,6 +111,10 @@ All **[Proposed]**:
 - Q22: aimed attacks get +30 % instead of +15 %.
 - Q23: a unit that auto-ducked may stand up for free at the start of its next turn.
 
+## Changes after M1
+
+- **Threat preview (2026-12-16, GDD §6, Q24–Q26):** a selected soldier shows red lines from every known enemy that could attack her tile from where it stands, with a badge over that enemy (hit-chance label, gauge, cover shield). The move preview shows the same for the destination tile, plus a crosshair badge over each enemy she could attack from there. Remembered enemies get a dashed line and an "unknown" badge. Rules: `src/core/rules/threat.ts`; drawing: `src/render/threatLayer.ts`.
+
 ## Suggested next steps
 
 1. Playtest the numbers (especially aimed vs snap, I-22), then mark them [Decided] in the GDD/combat.md.

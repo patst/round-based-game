@@ -161,6 +161,9 @@ _No open questions right now. Every gameplay rule marked [Proposed] in the GDD s
 
 | #   | Question                                             | Answer                                                                                                                   | Date       |
 | --- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| Q24 | Threat preview: which enemies count as "can hit"?    | Known enemies that could attack the tile from where they stand (no movement)                                             | 2026-12-16 |
+| Q25 | How is the threat shown?                             | Red lines from those enemies plus a badge with the hit-chance label and a cover shield                                   | 2026-12-16 |
+| Q26 | What does the move preview show?                     | The threat at the destination plus the soldier's own targets from there                                                  | 2026-12-16 |
 | Q2  | What resources exist?                                | Gold (towns: wages, hiring), supplies (workshops: items only); hospitals speed up recovery                               | 2026-12-03 |
 | Q3  | Does the enemy counterattack?                        | No, not for now                                                                                                          | 2026-12-03 |
 | Q4  | What wins or loses the campaign?                     | Capture the stronghold to win a map; no hard loss                                                                        | 2026-12-03 |

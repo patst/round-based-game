@@ -55,6 +55,7 @@ src/
     rules/pathfinding.ts# Dijkstra in half-MP units, planMove
     rules/visibility.ts # line of sight, sight range, visibleTiles, intel, viewFor
     rules/combat.ts     # cover, hit/crit chance, damage, previewAttack, labels, bandage cost
+    rules/threat.ts     # threat preview: who can hit a tile, own targets from a tile (GDD §6)
     scenario.ts         # scenarios: generated skirmish, fixed duel, registry (SCENARIOS)
     serialization.ts    # save/load with version check
   ai/simpleAi.ts        # fair utility AI: guard, move to cover with a shot, attack, reload, bandage
@@ -65,6 +66,7 @@ src/
     debugApi.ts         # window.__rbg (read-only) for e2e tests
   render/
     gameView.ts         # scene, terrain, fog, units, health bars, highlights, animations, picking
+    threatLayer.ts      # threat preview lines and chance badges (GDD §6)
     isoCamera.ts        # orthographic iso camera with 90° rotation and zoom
     palette.ts          # placeholder colours
   ui/hud.ts, styles.css # HUD overlay: squad bar, unit panel, attack panel, end overlay (data-testid on every control)
