@@ -195,4 +195,18 @@ describe('enemy AI (GDD §4.9, M1)', () => {
       expect(state.status).not.toBe('playing');
     }
   });
+  it('stops when a soldier comes into view mid-move, then attacks (GDD §4.7, Q27)', () => {
+    // The archer remembers Mira at (8,2), but she has moved behind the wall at (2,0).
+    const archer = makeUnit({ id: 'e1', side: 'enemy', pos: { x: 0, y: 2 }, mp: 8 });
+    const mira = makeUnit({ id: 'p1', pos: { x: 2, y: 0 } });
+    const state = enemyTurn(['.........', '###......', '.........'], [archer, mira], {
+      intel: { player: {}, enemy: { p1: { x: 8, y: 2 } } },
+    });
+    const commands = planTurn(state, 'enemy');
+    const result = applyCommands(state, commands);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.events.some((e) => e.type === 'moveInterrupted')).toBe(true);
+    expect(commands.some((c) => c.type === 'attack' && c.targetId === 'p1')).toBe(true);
+  });
 });

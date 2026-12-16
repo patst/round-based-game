@@ -84,9 +84,14 @@ export function planTurn(state: GameState, side: SideId = 'enemy'): Command[] {
     if (known.length === 0) continue;
 
     // 4. Move to the best tile.
-    const unit = current.units[id]!;
-    const to = bestTile(current, unit, known);
-    if (to) run({ type: 'move', side, unitId: id, to });
+    // An interrupted move (GDD §4.7, Q27) stops early: think again with what the unit now sees.
+    for (let moves = 0; moves < 2; moves++) {
+      const unit = current.units[id]!;
+      const to = bestTile(current, unit, knownEnemies(current, side));
+      if (!to || !run({ type: 'move', side, unitId: id, to })) break;
+      const after = current.units[id]!.pos;
+      if (after.x === to.x && after.y === to.y) break;
+    }
 
     // 5. Attack while AP last.
     for (let i = 0; i < 4 && current.status === 'playing'; i++) {
