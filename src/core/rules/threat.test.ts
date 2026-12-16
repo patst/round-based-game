@@ -33,6 +33,15 @@ describe('threatsAt (GDD §6, Q24/Q25)', () => {
     expect(t.chance).toBe(expected);
   });
 
+  it('marks whether the enemy attacks from the front, side or back (Q33)', () => {
+    // The archer is north of Mira (facing 0 = north).
+    const view = viewFor(makeState(map, [soldier({ facing: 0 }), archer()]), 'player');
+    const at = { x: 2, y: 5 };
+    expect(threatsAt(view, 'mira', at, 0)[0]!.angle).toBe('front');
+    expect(threatsAt(view, 'mira', at, 0, 2)[0]!.angle).toBe('flank'); // facing east
+    expect(threatsAt(view, 'mira', at, 0, 4)[0]!.angle).toBe('behind'); // facing south
+  });
+
   it('walls and range limit the threat', () => {
     const behindWall = viewFor(
       makeState(map, [soldier({ pos: { x: 4, y: 4 } }), archer({ pos: { x: 4, y: 0 } })]),
@@ -94,6 +103,7 @@ describe('threatsAt (GDD §6, Q24/Q25)', () => {
         chance: null,
         aimed: false,
         cover: 'none',
+        angle: 'behind', // Mira faces south, the archer is to the north
       },
     ]);
     // Straight below the wall: no line of sight from the remembered position.

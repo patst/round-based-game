@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { planMove, reachableTiles, tileAt, viewFor, type Coord } from '../src/core';
 import {
   collectPageErrors,
   getState,
@@ -27,6 +28,7 @@ test.describe('M0/M1: isometric map with tap-to-move', () => {
     for (const id of [
       'end-turn',
       'look',
+      'help',
       'stance',
       'bandage',
       'rotate-left',
@@ -48,7 +50,9 @@ test.describe('M0/M1: isometric map with tap-to-move', () => {
     const { tile, cost } = await pickVisibleReachableTile(page, 'p1');
 
     await tapTile(page, testInfo, tile);
-    await expect(page.getByTestId('preview')).toHaveText(`${cost} MP · tap again to move`);
+    await expect(page.getByTestId('preview')).toHaveText(
+      new RegExp(`^${cost} MP · tap again to move`),
+    );
     expect((await getState(page)).units.p1!.pos).toEqual(before.units.p1!.pos);
 
     await tapTile(page, testInfo, tile);
@@ -110,17 +114,18 @@ test.describe('M0/M1: isometric map with tap-to-move', () => {
     expect((await getState(page)).units.p1!.pos).toEqual(tile);
   });
 
-  test('look direction is free right after a move (GDD §6, Q21)', async ({ page }, testInfo) => {
+  test('turning is free right after a move (GDD §6, Q21, Q33)', async ({ page }, testInfo) => {
     await startGame(page);
     const { tile } = await pickVisibleReachableTile(page, 'p1');
     await tapTile(page, testInfo, tile);
     await tapTile(page, testInfo, tile);
     await waitIdle(page);
     const moved = await getState(page);
-    await expect(page.getByTestId('look')).toHaveText('Look (free)');
+    await expect(page.getByTestId('look')).toHaveText('Turn (free)');
 
     await page.getByTestId('look').click();
-    await expect(page.getByTestId('preview')).toHaveText('Tap a tile to look that way');
+    await expect(page.getByTestId('preview')).toContainText('Tap a tile to face it');
+    await expect(page.getByTestId('preview')).toContainText('side or behind');
     // Look at the tile the soldier came from direction-wise: pick the opposite neighbour.
     const facing = moved.units.p1!.facing;
     const opposite = { x: tile.x, y: tile.y + (facing === 4 ? -1 : 1) };
@@ -166,4 +171,66 @@ test.describe('M0/M1: isometric map with tap-to-move', () => {
     await page.getByTestId('new-game').click();
     await expect(page.getByTestId('turn-label')).toHaveText('Round 1 · Your turn');
   });
+
+  test('the "?" legend explains tiles and markers (GDD §6, Q32)', async ({ page }) => {
+    const errors = collectPageErrors(page);
+    await startGame(page);
+    const overlay = page.getByTestId('help-overlay');
+    await expect(overlay).toBeHidden();
+    await page.getByTestId('help').click();
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toContainText('Rough ground');
+    await expect(overlay).toContainText('2 MP per step');
+    await expect(overlay).toContainText('Turn');
+    const close = page.getByTestId('help-close');
+    expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await close.click();
+    await expect(overlay).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
+  test('rough ground and crates explain themselves (GDD §6, Q32)', async ({ page }, testInfo) => {
+    const errors = collectPageErrors(page);
+    await startGame(page, 3);
+    const state = await getState(page);
+    const view = viewFor(state, 'player');
+    const mira = state.units.p1!;
+
+    // A move whose path crosses rough ground names it in the preview.
+    let roughTarget: Coord | null = null;
+    for (const node of Object.values(reachableTiles(view, mira))) {
+      const plan = planMove(view, mira, node.pos);
+      if (!plan || !plan.path.slice(1).some((c) => tileAt(view.map, c)?.kind === 'rough')) continue;
+      if (await inMapBand(page, node.pos)) {
+        roughTarget = node.pos;
+        break;
+      }
+    }
+    expect(roughTarget, 'a reachable tile behind rough ground').not.toBeNull();
+    await tapTile(page, testInfo, roughTarget!);
+    await expect(page.getByTestId('preview')).toContainText('Rough ground: 2 MP per step');
+
+    // A tap on a crate says what it is.
+    let crate: Coord | null = null;
+    for (let i = 0; i < view.map.tiles.length && !crate; i++) {
+      const c = { x: i % view.map.width, y: Math.floor(i / view.map.width) };
+      if (view.map.tiles[i]!.kind === 'cover' && (await inMapBand(page, c))) crate = c;
+    }
+    expect(crate, 'a crate on screen').not.toBeNull();
+    await tapTile(page, testInfo, crate!);
+    await expect(page.getByTestId('toast')).toContainText('Crate: half cover');
+    expect(errors).toEqual([]);
+  });
 });
+
+/** True if a tile is drawn in the middle of the screen, away from the HUD panels. */
+async function inMapBand(page: Page, c: Coord): Promise<boolean> {
+  const p = await tileToScreen(page, c);
+  const viewport = page.viewportSize()!;
+  return (
+    p.x > viewport.width * 0.15 &&
+    p.x < viewport.width * 0.85 &&
+    p.y > viewport.height * 0.25 &&
+    p.y < viewport.height * 0.6
+  );
+}

@@ -523,3 +523,80 @@ body {
 .hud-end[data-status='lost'] .hud-end-title {
   color: #ffb3ab;
 }
+
+/* GDD §6 (Q32): "?" legend of tiles, highlights and markers. */
+.hud-help {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 12, 18, 0.55);
+  pointer-events: auto;
+  z-index: 5;
+}
+
+.hud-help[hidden] {
+  display: none;
+}
+
+.hud-help-box {
+  /* Opaque: the HUD behind it must not show through. */
+  background: #161a23;
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: grid;
+  gap: 12px;
+  width: min(520px, 92vw);
+  max-height: 86vh;
+  overflow-y: auto;
+}
+
+.hud-help-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.hud-help-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.hud-help-item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.hud-help-swatch {
+  flex: none;
+  width: 26px;
+  height: 18px;
+  margin-top: 1px;
+  background: var(--swatch);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
+}
+
+.hud-help-swatch.block {
+  height: 22px;
+  margin-top: -2px;
+  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.25);
+}
+
+.hud-help-swatch.line {
+  height: 5px;
+  margin-top: 7px;
+  border: none;
+}
+
+.hud-help-swatch.dot {
+  width: 18px;
+  margin: 0 4px;
+  border-radius: 50%;
+}

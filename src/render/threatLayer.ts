@@ -5,6 +5,7 @@ import { PALETTE } from './palette';
 /**
  * Threat preview (GDD §6, Q24–Q26): red lines from enemies that can attack a tile, and badges
  * over those enemies with the hit-chance label. Own targets get a crosshair row in the badge.
+ * A threat from the side or back gets an extra "side"/"back" tag (Q33: more criticals).
  * Read-only: built from data the controller computed with the core's `threatsAt`/`targetsFrom`.
  */
 export interface ThreatOverlay {
@@ -15,7 +16,7 @@ export interface ThreatOverlay {
 }
 
 type Row =
-  | { kind: 'threat'; chance: number | null; cover: Threat['cover'] }
+  | { kind: 'threat'; chance: number | null; cover: Threat['cover']; angle: Threat['angle'] }
   | { kind: 'target'; chance: number };
 
 const LINE_Y = 0.07;
@@ -25,6 +26,13 @@ const GAP = 0.16;
 const BADGE_Y = 1.6;
 const ROW_PX = { width: 232, height: 44 };
 const ROW_WORLD = { width: 2.1, height: 0.4 };
+/** Extra badge width for the side/back tag, in canvas pixels. */
+const ANGLE_TAG_PX = 58;
+const ANGLE_TAG: Record<Threat['angle'], string | null> = {
+  front: null,
+  flank: 'side',
+  behind: 'back',
+};
 
 export class ThreatLayer {
   readonly group = new THREE.Group();
@@ -48,7 +56,12 @@ export class ThreatLayer {
     };
     for (const t of overlay.threats) {
       this.addLine(t.from, overlay.to, !t.seen);
-      rowsFor(t.enemyId, t.from).push({ kind: 'threat', chance: t.chance, cover: t.cover });
+      rowsFor(t.enemyId, t.from).push({
+        kind: 'threat',
+        chance: t.chance,
+        cover: t.cover,
+        angle: t.angle,
+      });
     }
     for (const t of overlay.targets) {
       rowsFor(t.enemyId, t.pos).push({ kind: 'target', chance: t.chance });
@@ -91,12 +104,14 @@ export class ThreatLayer {
   }
 
   private addBadge(pos: Coord, rows: Row[]): void {
+    const tagged = rows.some((r) => r.kind === 'threat' && ANGLE_TAG[r.angle] !== null);
+    const width = ROW_PX.width + (tagged ? ANGLE_TAG_PX : 0);
     const canvas = document.createElement('canvas');
-    canvas.width = ROW_PX.width;
+    canvas.width = width;
     canvas.height = ROW_PX.height * rows.length;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    rows.forEach((row, i) => drawRow(ctx, row, i * ROW_PX.height));
+    rows.forEach((row, i) => drawRow(ctx, row, i * ROW_PX.height, width));
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     this.textures.push(texture);
@@ -104,7 +119,7 @@ export class ThreatLayer {
       new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true }),
     );
     const h = ROW_WORLD.height * rows.length;
-    sprite.scale.set(ROW_WORLD.width, h, 1);
+    sprite.scale.set((ROW_WORLD.width * width) / ROW_PX.width, h, 1);
     sprite.position.set(pos.x, BADGE_Y + h / 2, pos.y);
     sprite.renderOrder = 11;
     this.group.add(sprite);
@@ -121,8 +136,8 @@ function lineMaterial(opacity: number): THREE.MeshBasicMaterial {
   });
 }
 
-function drawRow(ctx: CanvasRenderingContext2D, row: Row, top: number): void {
-  const { width, height } = ROW_PX;
+function drawRow(ctx: CanvasRenderingContext2D, row: Row, top: number, width: number): void {
+  const { height } = ROW_PX;
   const pad = 3;
   const color = row.kind === 'threat' ? PALETTE.threat : PALETTE.ownTarget;
   ctx.fillStyle = 'rgba(20, 24, 32, 0.88)';
@@ -137,20 +152,44 @@ function drawRow(ctx: CanvasRenderingContext2D, row: Row, top: number): void {
   if (row.kind === 'threat') drawWarning(ctx, cx, cy, color);
   else drawCrosshair(ctx, cx, cy, color);
 
+  // Text and gauge keep the standard width; a side/back tag goes into the extra space.
+  const textWidth = ROW_PX.width - 84;
   const label = row.chance === null ? 'unknown' : hitLabel(row.chance);
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 21px system-ui, sans-serif';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, 42, cy - 4, width - 84);
+  ctx.fillText(label, 42, cy - 4, textWidth);
 
   // Gauge (combat.md C9): fill = chance.
   if (row.chance !== null) {
     ctx.fillStyle = '#2a2f3a';
-    ctx.fillRect(42, cy + 10, width - 84, 5);
+    ctx.fillRect(42, cy + 10, textWidth, 5);
     ctx.fillStyle = hex(color);
-    ctx.fillRect(42, cy + 10, ((width - 84) * row.chance) / 100, 5);
+    ctx.fillRect(42, cy + 10, (textWidth * row.chance) / 100, 5);
   }
+  const tag = row.kind === 'threat' ? ANGLE_TAG[row.angle] : null;
+  if (tag) drawTag(ctx, tag, 42 + textWidth + 8, cy, color);
   if (row.kind === 'threat' && row.cover !== 'none') drawShield(ctx, width - 24, cy, row.cover);
+}
+
+/** Q33: a small filled pill ("side"/"back") for attacks that crit more often. */
+function drawTag(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  cy: number,
+  color: number,
+) {
+  const w = ANGLE_TAG_PX - 8;
+  ctx.fillStyle = hex(color);
+  roundRect(ctx, x, cy - 12, w, 24, 6);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 17px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + w / 2, cy + 1, w - 6);
+  ctx.textAlign = 'left';
 }
 
 function drawWarning(ctx: CanvasRenderingContext2D, x: number, y: number, color: number): void {

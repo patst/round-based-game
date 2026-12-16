@@ -4,6 +4,8 @@ export const PALETTE = {
   grassA: 0x5d8a3c,
   grassB: 0x55813a,
   rough: 0x7a6a3a,
+  /** Low bushes on rough ground (GDD §6, Q32). */
+  bush: 0x5f7a2e,
   wall: 0x8b8d94,
   crate: 0x9a6b3c,
   crateTop: 0xb7854f,

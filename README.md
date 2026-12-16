@@ -20,7 +20,7 @@ npm run dev
 
 Open the printed URL. On a phone in the same Wi-Fi, use the "Network" URL.
 
-**Controls:** tap a soldier (or their portrait) to select · tap a tile to preview the path · tap it again to move · tap a visible enemy to open the attack panel (Snap/Aimed, body part, **123** for exact numbers) · tap it again or press **Attack** · **Bandage**, **Reload** · drag to pan · pinch/wheel to zoom · ⟲ ⟳ (or Q/E) to rotate · **Look** to choose the look direction · **Duck/Stand** · **End turn** (Enter).
+**Controls:** tap a soldier (or their portrait) to select · tap a tile to preview the path · tap it again to move · tap a visible enemy to open the attack panel (Snap/Aimed, body part, **Details** for exact numbers) · tap it again or press **Attack** · **Bandage**, **Reload** · drag to pan · pinch/wheel to zoom · ⟲ ⟳ (or Q/E) to rotate · **Turn** to face a direction (attacks from the side or behind crit more often) · **?** for a legend of tiles and markers · **Duck/Stand** · **End turn** (Enter).
 
 Open `?scenario=duel` for a quick 1-vs-1.
 
