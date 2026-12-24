@@ -172,6 +172,20 @@ export class GameController {
     this.gameView.rotate(delta);
   }
 
+  /** GDD §6 (Q37): two-finger twist or right-drag; settles on a 90° step at the end. */
+  twist(radians: number): void {
+    this.gameView.twist(radians);
+  }
+
+  endTwist(): void {
+    this.gameView.endTwist();
+  }
+
+  /** GDD §6 (Q37): the whole map at once, and back. */
+  toggleOverview(): void {
+    this.gameView.toggleOverview();
+  }
+
   cancel(): void {
     this.pendingTarget = null;
     this.attackTargetId = null;

@@ -33,6 +33,7 @@ test.describe('M0/M1: isometric map with tap-to-move', () => {
       'bandage',
       'rotate-left',
       'rotate-right',
+      'overview',
       'new-game',
       'squad-p1',
       'squad-p2',
@@ -104,6 +105,8 @@ test.describe('M0/M1: isometric map with tap-to-move', () => {
     const p1 = (await getState(page)).units.p1!.pos;
     const before = await tileToScreen(page, { x: p1.x + 1, y: p1.y - 1 });
     await page.getByTestId('rotate-right').click();
+    // GDD §6 (Q37): the turn is animated; the debug API reports busy until it settled.
+    await waitIdle(page);
     const after = await tileToScreen(page, { x: p1.x + 1, y: p1.y - 1 });
     expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeGreaterThan(5);
 

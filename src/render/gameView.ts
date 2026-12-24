@@ -53,6 +53,17 @@ const HIT_AREA = { radius: 0.45, height: 1.6 };
 const SEE_THROUGH_OPACITY = 0.28;
 /** GDD §6 (Q32): bushes drawn on each rough tile. */
 const BUSHES_PER_TILE = 3;
+/** GDD §6 (Q37): a camera turn settles in about 0.3 s (time constant of the decay). */
+const CAMERA_SETTLE_TAU = 0.07;
+/** GDD §6 (Q37): zooming into and out of the overview. */
+const CAMERA_TWEEN_SECONDS = 0.4;
+
+interface CameraTween {
+  from: { x: number; z: number; zoom: number };
+  to: { x: number; z: number; zoom: number };
+  /** Progress 0..1. */
+  t: number;
+}
 
 interface Obstacle {
   mesh: 'walls' | 'crates';
@@ -111,6 +122,14 @@ export class GameView {
   private readonly units = new Map<string, UnitVisual>();
   private readonly animations: Animation[] = [];
   private frameRequested = false;
+  /** GDD §6 (Q37): a twist gesture is going on; the turn settles once it ends. */
+  private twisting = false;
+  /** Running camera move (overview in and out). */
+  private cameraTween: CameraTween | null = null;
+  /** Where the overview returns to, while the overview is on (GDD §6, Q37). */
+  private overviewReturn: { x: number; z: number; zoom: number } | null = null;
+  /** Called when the overview turns on or off. */
+  onOverviewChange: (active: boolean) => void = () => {};
   private lastTime = 0;
   private mapSize = { width: 0, height: 0 };
   private selectedId: string | null = null;
@@ -308,7 +327,11 @@ export class GameView {
   }
 
   get isAnimating(): boolean {
-    return this.animations.length > 0;
+    return (
+      this.animations.length > 0 ||
+      this.cameraTween !== null ||
+      (!this.twisting && this.iso.azimuthOffset !== 0)
+    );
   }
 
   /** Screen point (client coordinates) → tile, or null outside the map. */
@@ -365,6 +388,7 @@ export class GameView {
   }
 
   centerOn(c: Coord): void {
+    this.leaveOverview();
     this.iso.lookAt(c.x, c.y);
     this.requestRender();
   }
@@ -374,6 +398,7 @@ export class GameView {
    * (e.g. 0.3 = upper third), so the attack panel doesn't cover it.
    */
   focusUpper(c: Coord, fraction = 0.3): void {
+    this.leaveOverview();
     this.iso.lookAt(c.x, c.y);
     const rect = this.canvas.getBoundingClientRect();
     const to = this.groundPoint(rect.left + rect.width / 2, rect.top + rect.height * fraction);
@@ -381,18 +406,70 @@ export class GameView {
     this.requestRender();
   }
 
+  /** GDD §6 (Q37): an animated 90° turn. */
   rotate(delta: 1 | -1): void {
+    this.leaveOverview();
     this.iso.rotate(delta);
     this.requestRender();
   }
 
+  /** GDD §6 (Q37): free turn while a twist gesture goes on. */
+  twist(radians: number): void {
+    if (!this.twisting) this.leaveOverview();
+    this.twisting = true;
+    this.iso.twist(radians);
+    this.requestRender();
+  }
+
+  /** The twist gesture ended: settle on the nearest 90° step. */
+  endTwist(): void {
+    if (!this.twisting) return;
+    this.twisting = false;
+    this.iso.snapToNearestStep();
+    this.requestRender();
+  }
+
   zoomBy(factor: number): void {
+    this.leaveOverview();
     this.iso.setZoom(this.iso.zoom * factor);
     this.requestRender();
   }
 
+  get overviewActive(): boolean {
+    return this.overviewReturn !== null;
+  }
+
+  /**
+   * GDD §6 (Q37): zoom out until the whole map fits; called again, go back to where the
+   * camera was before.
+   */
+  toggleOverview(): void {
+    const back = this.overviewReturn;
+    if (back) {
+      this.overviewReturn = null;
+      this.tweenCamera(back.x, back.z, back.zoom);
+      this.onOverviewChange(false);
+      return;
+    }
+    const t = this.cameraTween?.to ?? {
+      x: this.iso.target.x,
+      z: this.iso.target.z,
+      zoom: this.iso.zoom,
+    };
+    this.overviewReturn = { ...t };
+    const { width, height } = this.mapSize;
+    const zoom = THREE.MathUtils.clamp(
+      this.iso.fitZoom(width / 2, height / 2),
+      IsoCamera.MIN_OVERVIEW_ZOOM,
+      IsoCamera.MAX_ZOOM,
+    );
+    this.tweenCamera((width - 1) / 2, (height - 1) / 2, zoom);
+    this.onOverviewChange(true);
+  }
+
   /** Moves the camera so that the ground point `from` ends up under the pointer `to`. */
   panGround(from: THREE.Vector3, to: THREE.Vector3): void {
+    this.leaveOverview();
     const t = this.iso.target;
     const nx = THREE.MathUtils.clamp(t.x + (from.x - to.x), -2, this.mapSize.width + 1);
     const nz = THREE.MathUtils.clamp(t.z + (from.z - to.z), -2, this.mapSize.height + 1);
@@ -407,6 +484,44 @@ export class GameView {
   }
 
   // ---- internals ---------------------------------------------------------
+
+  /** The player moved the camera: the overview is over, and stays where it is. */
+  private leaveOverview(): void {
+    this.cameraTween = null;
+    if (!this.overviewReturn) return;
+    this.overviewReturn = null;
+    this.onOverviewChange(false);
+  }
+
+  private tweenCamera(x: number, z: number, zoom: number): void {
+    const from = { x: this.iso.target.x, z: this.iso.target.z, zoom: this.iso.zoom };
+    this.cameraTween = { from, to: { x, z, zoom }, t: 0 };
+    this.requestRender();
+  }
+
+  /** Advances camera turn and camera moves; returns true while something still moves. */
+  private updateCamera(dt: number): boolean {
+    let moving = false;
+    if (!this.twisting && this.iso.azimuthOffset !== 0) {
+      // Exponential settle: about 0.3 s to look settled (GDD §6, Q37).
+      moving = !this.iso.settle(Math.exp(-dt / CAMERA_SETTLE_TAU));
+    }
+    const tween = this.cameraTween;
+    if (tween) {
+      tween.t = Math.min(1, tween.t + dt / CAMERA_TWEEN_SECONDS);
+      const k = 1 - (1 - tween.t) ** 3; // ease out
+      const lerp = (a: number, b: number) => a + (b - a) * k;
+      this.iso.lookAt(lerp(tween.from.x, tween.to.x), lerp(tween.from.z, tween.to.z));
+      // Zoom is a scale: interpolate it in log space so in and out feel the same.
+      this.iso.setZoom(
+        Math.exp(lerp(Math.log(tween.from.zoom), Math.log(tween.to.zoom))),
+        IsoCamera.MIN_OVERVIEW_ZOOM,
+      );
+      if (tween.t >= 1) this.cameraTween = null;
+      else moving = true;
+    }
+    return moving;
+  }
 
   private worldToScreen(v: THREE.Vector3): { x: number; y: number } {
     const rect = this.canvas.getBoundingClientRect();
@@ -439,9 +554,10 @@ export class GameView {
         a.resolve();
       }
     }
+    const cameraMoving = this.updateCamera(dt);
     this.updateSeeThrough();
     this.renderer.render(this.scene, this.iso.camera);
-    if (this.animations.length > 0) this.requestRender();
+    if (this.animations.length > 0 || cameraMoving) this.requestRender();
     else this.lastTime = 0;
   }
 

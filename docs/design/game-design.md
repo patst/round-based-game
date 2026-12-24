@@ -338,6 +338,9 @@ Crates contain loot.
 
 - **Select / act:** tap a soldier to select them. Tap a tile to see the path and AP cost. Tap the same tile again to confirm. Desktop uses the same flow; hover adds a preview.
 - **Camera:** pan by drag, zoom by pinch or wheel. Rotate the view in 90° steps, which shows units that walls hide.
+  - [Decided] (Q37) A 90° turn (⟲ ⟳ buttons, Q/E keys) is animated (about 0.3 s), so the player keeps their bearings.
+  - [Decided] (Q37) A two-finger twist (touch) or a right-button drag (mouse) turns the view freely; on release it settles on the nearest 90° step, so the grid stays tidy.
+  - [Decided] (Q37) An **Overview** button (⤢) zooms out until the whole map fits on screen. Pressing it again returns to the previous view. Panning, zooming or turning ends the overview without jumping back.
 - **Occlusion [Decided: see-through]:** walls and crates between the camera and a unit become see-through (Q28). **[Proposed]** This applies to every unit the player sees; roofs come with buildings later.
 - **Selecting units [Decided]:** a tap on a unit's figure or health bar selects it, not only a tap on its floor tile. An **enemy bar** under the squad bar lists every enemy in sight; tapping one opens the attack panel for it, as a tap on the map does (Q28).
   - **[Proposed]** Each figure has an invisible hit area a bit larger than the body, so it stays easy to tap on a phone. When figures overlap, the one closest to the camera wins. An enemy's figure wins over the tapped floor tile; a soldier's figure counts only when the tile isn't a move target of the selected soldier, so a move to a tile behind her still works. The enemy bar shows the enemy's name and health, and is ordered by distance to the selected soldier.
@@ -422,3 +425,4 @@ Prototypes use CC0 fantasy asset packs (glTF). The engine is three.js (ADR-0002)
 | 2026-12-16 | Long shots fall off steeply (−10 %/tile past the effective range), skirmish maps are 22×22, squad sight stays                                                                                    | combat.md C1, Q29–Q31 |
 | 2026-12-16 | Terrain explained (preview text, tile info, bushes, legend); Look becomes Turn with an explanation; threat badges mark side/back attacks                                                         | §6, Q32, Q33          |
 | 2026-12-16 | Enemy roles: brutes charge and flank, archers keep distance, wounded enemies retreat and flee at the map edge                                                                                    | §4.8, §4.9, Q34–Q36   |
+| 2026-12-16 | Camera: animated 90° turns, twist / right-drag turning that settles on 90° steps, Overview button                                                                                                | §6, Q37               |
